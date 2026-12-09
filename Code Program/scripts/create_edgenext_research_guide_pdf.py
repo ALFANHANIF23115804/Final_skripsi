@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import run_manager as rm  # noqa: E402
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from reportlab.lib import colors
@@ -25,10 +32,20 @@ from reportlab.platypus import (
 )
 
 
-PROJECT_ROOT = Path(r"E:\CNN(Tumor otak)\Code Program")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK_PATH = PROJECT_ROOT / "notebooks" / "edgenext_brisc2025_classification.ipynb"
 DATASET_DIR = PROJECT_ROOT / "brisc2025-v6" / "brisc2025" / "classification_task"
-PREVIOUS_GRADCAM = Path(r"C:\Users\alfan\AppData\Local\Temp\codex-clipboard-14b0ef1b-73d7-484a-9ff4-e214062142a9.png")
+def _find_latest_gradcam() -> Path | None:
+    latest_img = rm.latest_image_folder(PROJECT_ROOT / "hasil_edgenext")
+    candidates: list[Path] = []
+    if latest_img is not None:
+        candidates.append(latest_img / "04_comparison" / "gradcam_example.png")
+    candidates.extend(sorted((PROJECT_ROOT / "results").rglob("gradcam_vs_mask_*.png"), reverse=True))
+    candidates.extend(sorted((PROJECT_ROOT / "results").rglob("correct_*_*.png"), reverse=True))
+    return next((p for p in candidates if p.is_file()), None)
+
+
+PREVIOUS_GRADCAM = _find_latest_gradcam()
 TMP_ROOT = PROJECT_ROOT / "tmp" / "pdfs" / "edgenext_guide"
 SCREENSHOT_DIR = TMP_ROOT / "cell_screenshots"
 OUTPUT_DIR = PROJECT_ROOT / "output" / "pdf"
@@ -128,46 +145,46 @@ CELL_INFO = {
         "note": "Pemilihan konfigurasi berdasarkan validation macro F1, bukan hanya accuracy.",
     },
     14: {
-        "title": "Training model setelah tuning",
-        "topic": "Membuat ulang EdgeNeXt dan melatihnya menggunakan konfigurasi terbaik.",
-        "function": "Menghasilkan model final yang akan dipakai untuk evaluasi akhir dan pengujian eksternal.",
-        "output": "Model final, history final, metrik resource, dan evaluasi test final.",
-        "note": "Data test tetap sama dengan baseline agar perbandingan adil.",
-    },
-    15: {
         "title": "Perbandingan baseline dan tuning",
         "topic": "Membandingkan metrik performa, waktu, memory, parameter, dan ukuran model.",
-        "function": "Menjawab apakah tuning benar-benar meningkatkan EdgeNeXt.",
+        "function": "Menjawab apakah tuning benar-benar meningkatkan EdgeNeXt tanpa retraining ulang.",
         "output": "baseline_vs_tuning.csv dan kesimpulan otomatis tentang perubahan accuracy serta macro F1.",
         "note": "Tuning dianggap berhasil jika macro F1 meningkat tanpa trade-off yang tidak dapat diterima.",
     },
-    16: {
+    15: {
         "title": "Contoh prediksi benar dan salah",
         "topic": "Menampilkan contoh gambar yang diprediksi benar dan salah oleh model final.",
         "function": "Membantu memahami jenis gambar yang mudah dan sulit dikenali model.",
         "output": "correct_examples.png dan wrong_examples.png.",
         "note": "Kesalahan prediksi perlu dibaca bersama confusion matrix untuk mengetahui pola kelas yang tertukar.",
     },
-    17: {
-        "title": "Grad-CAM",
-        "topic": "Membuat heatmap untuk melihat area gambar yang paling memengaruhi keputusan model.",
-        "function": "Memberikan interpretasi visual, bukan menggantikan diagnosis dokter.",
-        "output": "gradcam_example.png dan nama layer convolution yang digunakan.",
+    16: {
+        "title": "Grad-CAM dan perbandingan skala fitur",
+        "topic": "Membuat heatmap multi-layer untuk melihat area gambar yang paling memengaruhi keputusan model.",
+        "function": "Memberikan interpretasi visual beserta uji occlusion top-10% dibanding acak.",
+        "output": "gradcam_example.png dan gradcam_example_layer_stats.csv.",
         "note": "Heatmap yang baik seharusnya lebih fokus pada area anatomi atau tumor yang relevan, bukan latar belakang.",
     },
-    18: {
+    17: {
         "title": "Menyimpan konfigurasi dan ringkasan",
         "topic": "Menyimpan seluruh konfigurasi, lokasi data, model, keterbatasan, dan ringkasan hasil.",
         "function": "Membuat eksperimen terdokumentasi dan mudah dilaporkan dalam skripsi.",
         "output": "experiment_config.json dan summary.txt.",
         "note": "BRISC2025 tidak menyediakan patient_id yang jelas, sehingga evaluasi utama berada pada tingkat gambar.",
     },
-    19: {
+    18: {
         "title": "Audit overfitting",
         "topic": "Membandingkan training macro F1 dengan validation macro F1 pada epoch terbaik dan epoch terakhir.",
         "function": "Mencari indikasi bahwa model hanya menghafal data training.",
         "output": "overfitting_audit.csv dan kesimpulan gap training-validation.",
         "note": "Perbedaan training-validation perlu dibaca bersama metrik test internal.",
+    },
+    19: {
+        "title": "Audit dataset eksternal Mendeley dan verifikasi ukuran 224",
+        "topic": "Memindai dataset eksternal Mendeley, cek overlap SHA-256/pHash dengan BRISC2025, dan verifikasi tensor 3x224x224.",
+        "function": "Menjaga integritas evaluasi eksternal agar tidak bocor atau salah ukuran input.",
+        "output": "Folder 05_external_mendeley_audit berisi manifest, audit_summary.json, dan report_per_dataset_per_class.csv.",
+        "note": "Evaluasi strict tetap diblokir sampai T1-kontras dan patient/group metadata diverifikasi.",
     },
 }
 
@@ -249,6 +266,7 @@ def make_brain_grid() -> Path | None:
     if not selected:
         return None
 
+    TMP_ROOT.mkdir(parents=True, exist_ok=True)
     output = TMP_ROOT / "brain_examples_grid.png"
     font = get_font("segoeui.ttf", 30)
     label_font = get_font("segoeui.ttf", 25)
@@ -346,8 +364,8 @@ def make_flowchart_images() -> tuple[Path, Path]:
 
 def build_pdf() -> Path:
     sources = load_cell_sources()
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    TMP_ROOT.mkdir(parents=True, exist_ok=True)
+    rm.prepare_managed_output(OUTPUT_DIR, with_images=False)
+    rm.prepare_managed_output(TMP_ROOT, with_images=False)
 
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
@@ -468,40 +486,45 @@ def build_pdf() -> Path:
     flow_main, flow_branch = make_flowchart_images()
     story.append(Paragraph("Flowchart detail penelitian", styles["SectionTitle"]))
     story.append(Paragraph("Diagram ini menunjukkan urutan kerja dari data mentah sampai kesimpulan. Setiap kotak akan dijelaskan lebih detail pada Cell 1 sampai Cell 19.", styles["BodyID"]))
-    main_img = Image.open(flow_main)
+    with Image.open(flow_main) as main_img:
+        main_w, main_h = main_img.size
     main_width = 16.6 * cm
-    main_height = main_width * main_img.size[1] / main_img.size[0]
+    main_height = main_width * main_h / main_w
     story.append(RLImage(str(flow_main), width=main_width, height=main_height))
     story.append(PageBreak())
 
     story.append(Paragraph("Flowchart training dan perbandingan", styles["SectionTitle"]))
     story.append(Paragraph("Baseline digunakan sebagai hasil awal. Tuning mencari konfigurasi yang lebih baik berdasarkan validation macro F1. Setelah itu model final diuji dengan data test yang sama.", styles["BodyID"]))
-    branch_img = Image.open(flow_branch)
+    with Image.open(flow_branch) as branch_img:
+        branch_w, branch_h = branch_img.size
     branch_width = 16.6 * cm
-    branch_height = branch_width * branch_img.size[1] / branch_img.size[0]
+    branch_height = branch_width * branch_h / branch_w
     story.append(RLImage(str(flow_branch), width=branch_width, height=branch_height))
     story.append(Spacer(1, 0.35 * cm))
     story.append(Paragraph("Urutan pembacaan hasil: validation dipakai untuk memilih konfigurasi, test dipakai sekali untuk laporan akhir, sedangkan data eksternal dipakai untuk melihat generalisasi.", styles["BodyID"]))
     story.append(PageBreak())
 
     brain_grid = make_brain_grid()
-    if brain_grid is not None or PREVIOUS_GRADCAM.exists():
+    gradcam_preview = _find_latest_gradcam()
+    if brain_grid is not None or gradcam_preview is not None:
         story.append(Paragraph("Contoh gambar otak dan keluaran visual", styles["SectionTitle"]))
-        story.append(Paragraph("Gambar berikut berasal dari data dan hasil visual yang tersedia. Gambar MRI di bawah adalah contoh nyata dari BRISC2025, sedangkan Grad-CAM adalah contoh hasil run sebelumnya yang Anda kirimkan.", styles["BodyID"]))
+        story.append(Paragraph("Gambar berikut berasal dari data dan hasil visual yang tersedia. Gambar MRI di bawah adalah contoh nyata dari BRISC2025, sedangkan Grad-CAM diambil dari folder gambar hasil run terbaru bila tersedia.", styles["BodyID"]))
         if brain_grid is not None:
             story.append(Paragraph("Contoh gambar MRI per kelas", styles["LabelID"]))
-            grid_img = Image.open(brain_grid)
+            with Image.open(brain_grid) as grid_img:
+                grid_w, grid_h = grid_img.size
             grid_width = 16.6 * cm
-            grid_height = grid_width * grid_img.size[1] / grid_img.size[0]
+            grid_height = grid_width * grid_h / grid_w
             story.append(RLImage(str(brain_grid), width=grid_width, height=grid_height))
             story.append(Spacer(1, 0.25 * cm))
-        if PREVIOUS_GRADCAM.exists():
-            story.append(Paragraph("Contoh Grad-CAM dari hasil sebelumnya", styles["LabelID"]))
-            grad_img = Image.open(PREVIOUS_GRADCAM)
+        if gradcam_preview is not None and gradcam_preview.exists():
+            story.append(Paragraph("Contoh Grad-CAM dari hasil terbaru", styles["LabelID"]))
+            with Image.open(gradcam_preview) as grad_img:
+                grad_w, grad_h = grad_img.size
             grad_width = 16.6 * cm
-            grad_height = grad_width * grad_img.size[1] / grad_img.size[0]
-            story.append(RLImage(str(PREVIOUS_GRADCAM), width=grad_width, height=grad_height))
-            story.append(Paragraph("Interpretasi: warna merah menunjukkan area yang paling memengaruhi prediksi model. Heatmap ini membantu memeriksa apakah model memperhatikan area otak yang relevan.", styles["SmallID"]))
+            grad_height = grad_width * grad_h / grad_w
+            story.append(RLImage(str(gradcam_preview), width=grad_width, height=grad_height))
+            story.append(Paragraph("Interpretasi: warna terang menunjukkan area yang paling memengaruhi prediksi model. Heatmap ini membantu memeriksa apakah model memperhatikan area otak yang relevan.", styles["SmallID"]))
         story.append(Spacer(1, 0.25 * cm))
         story.append(Paragraph("Catatan: hasil angka baru seperti accuracy, confusion matrix, dan Grad-CAM baru akan diperbarui setelah notebook dijalankan ulang. PDF ini tidak mengarang hasil training baru.", styles["BodyID"]))
         story.append(PageBreak())
@@ -513,8 +536,8 @@ def build_pdf() -> Path:
         story.append(Paragraph(f"<b>Topik:</b> {info['topic']}", styles["BodyID"]))
         story.append(Paragraph(f"<b>Fungsi:</b> {info['function']}", styles["BodyID"]))
         story.append(Spacer(1, 0.12 * cm))
-        image = Image.open(screenshot)
-        width_px, height_px = image.size
+        with Image.open(screenshot) as image:
+            width_px, height_px = image.size
         display_width = 16.6 * cm
         display_height = display_width * height_px / width_px
         story.append(RLImage(str(screenshot), width=display_width, height=display_height))
@@ -540,7 +563,6 @@ def build_pdf() -> Path:
             story.append(Paragraph("Hubungan dengan penelitian: cell ini adalah bagian penting dari alur dan hasilnya digunakan oleh cell-cell berikutnya.", styles["SmallID"]))
         story.append(PageBreak())
 
-    story.append(PageBreak())
     story.append(Paragraph("Checklist sebelum Run All", styles["SectionTitle"]))
     checklist = [
         "Kernel VS Code menggunakan Python 3.10.",

@@ -1,0 +1,4 @@
+pasangan,maks_kemiripan,median_kemiripan_maks,jumlah >= 0.9,% >= 0.9,jumlah >= 0.95,% >= 0.95,jumlah >= 0.98,% >= 0.98
+val -> train,0.9497,0.8713,295,36.83,0,0.0,0,0.0
+test -> train,0.9497,0.8748,360,36.0,0,0.0,0,0.0
+test -> val,0.9496,0.8111,110,11.0,0,0.0,0,0.0

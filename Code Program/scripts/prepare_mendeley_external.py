@@ -1,8 +1,13 @@
-"""Audit and prepare the Mendeley four-class external dataset.
+"""Audit and prepare the Mendeley four-class external dataset (leakage-hardened).
 
-The script is deliberately conservative: modality and patient metadata are not
-invented. Images without explicit T1 evidence remain ``unknown`` and are not
-eligible for a strict external evaluation until the manifest is verified.
+Pemeriksaan anti-kebocoran menyeluruh:
+  1. Exact SHA-256 overlap terhadap BRISC2025 + duplikat internal Mendeley.
+  2. Perceptual hash (pHash) overlap terhadap BRISC2025.
+  3. Kemiripan visual citra otak ter-preprocess 48x48 (normal + horizontal flip) terhadap
+     BRISC2025 (ambang >= NEAR_DUP_THRESHOLD).
+  4. Evaluasi strict tetap diblokir sampai metadata T1-kontras, bebas augmentasi, dan
+     patient/group ID terverifikasi.
+  5. Re-run otomatis menghapus hasil komputasi lama di ``--output-dir`` via ``run_manager``.
 """
 
 from __future__ import annotations
@@ -11,12 +16,20 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from PIL import Image, ImageOps
 from sklearn.model_selection import GroupKFold
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import data_pipeline as dp  # noqa: E402
+import run_manager as rm  # noqa: E402
 
 
 CLASS_NAMES = ["glioma", "meningioma", "no_tumor", "pituitary"]
@@ -73,8 +86,6 @@ def _dct_2d(values: np.ndarray) -> np.ndarray:
 
 
 def phash_hex(path: Path, hash_size: int = 8, highfreq_factor: int = 4) -> str:
-    """Return a perceptual hash based on low-frequency DCT coefficients."""
-
     size = hash_size * highfreq_factor
     with Image.open(path) as image:
         gray = ImageOps.grayscale(image).resize((size, size), Image.Resampling.LANCZOS)
@@ -96,8 +107,6 @@ def normalize_name(value: str) -> str:
 
 
 def find_class_root(root: Path) -> Path:
-    """Find the directory whose children are the dataset class folders."""
-
     candidates = [root, *[path for path in root.rglob("*") if path.is_dir()]]
     for candidate in candidates:
         names = {normalize_name(path.name) for path in candidate.iterdir() if path.is_dir()}
@@ -137,7 +146,7 @@ def scan_external(root: Path) -> pd.DataFrame:
                 records.append(
                     {
                         "dataset": "mendeley_82mtzd8x72_v1",
-                        "image_path": str(path),
+                        "image_path": str(path.resolve()),
                         "filename": path.name,
                         "label": label,
                         "modality_status": modality_status(path),
@@ -150,7 +159,21 @@ def scan_external(root: Path) -> pd.DataFrame:
                 )
             except Exception as error:
                 print(f"File dilewati karena rusak: {path} ({error})")
-    return pd.DataFrame(records)
+    columns = [
+        "dataset",
+        "image_path",
+        "filename",
+        "label",
+        "modality_status",
+        "augmentation_status",
+        "group_id",
+        "group_status",
+        "sha256",
+        "phash",
+    ]
+    frame = pd.DataFrame(records, columns=columns)
+    frame["internal_exact_duplicate"] = frame.duplicated("sha256", keep="first") if not frame.empty else pd.Series(dtype=bool)
+    return frame
 
 
 def scan_brisc(manifest_path: Path) -> pd.DataFrame:
@@ -166,27 +189,52 @@ def scan_brisc(manifest_path: Path) -> pd.DataFrame:
         records.append(
             {
                 "dataset": "BRISC2025",
-                "image_path": str(path),
+                "image_path": str(path.resolve()),
                 "filename": path.name,
                 "label": str(row.tumor_label),
+                "modality_status": "t1_verified",
+                "augmentation_status": "not_detected",
+                "group_id": "unknown",
+                "group_status": "missing_patient_id",
                 "sha256": str(row.sha256),
                 "phash": phash_hex(path),
             }
         )
-    return pd.DataFrame(records)
+    columns = [
+        "dataset",
+        "image_path",
+        "filename",
+        "label",
+        "modality_status",
+        "augmentation_status",
+        "group_id",
+        "group_status",
+        "sha256",
+        "phash",
+    ]
+    return pd.DataFrame(records, columns=columns)
 
 
-def audit_phash(external: pd.DataFrame, brisc: pd.DataFrame, threshold: int = 6) -> pd.DataFrame:
-    """Match each external image to its closest BRISC image by pHash."""
-
+def audit_phash(
+    external: pd.DataFrame,
+    brisc: pd.DataFrame,
+    threshold: int = 6,
+    visual_threshold: float = dp.NEAR_DUP_THRESHOLD,
+) -> pd.DataFrame:
+    """Match each external image to BRISC by SHA-256, pHash, and prep48+hflip cosine similarity."""
     result = external.copy()
+    if "internal_exact_duplicate" not in result.columns:
+        result["internal_exact_duplicate"] = result.duplicated("sha256", keep="first")
     if external.empty or brisc.empty:
         result["nearest_phash_distance"] = pd.Series(pd.NA, index=result.index, dtype="Int64")
         result["exact_sha256_overlap"] = False
         result["phash_overlap"] = False
+        result["nearest_brisc_cos_sim"] = pd.Series(dtype=float)
+        result["visual_overlap"] = False
         result["eligible_after_overlap"] = True
         result["eligible_for_strict_eval"] = False
         return result
+
     internal_hashes = brisc["phash"].tolist()
     internal_sha = set(brisc["sha256"])
     distances: list[int] = []
@@ -197,10 +245,22 @@ def audit_phash(external: pd.DataFrame, brisc: pd.DataFrame, threshold: int = 6)
         distances.append(best)
         exact.append(row.sha256 in internal_sha)
         near.append(best <= threshold)
+
+    v_ext, _ = dp.compute_descriptors(external["image_path"], grid=dp.DESCRIPTOR_GRID)
+    v_brisc, vf_brisc = dp.compute_descriptors(brisc["image_path"], grid=dp.DESCRIPTOR_GRID)
+    max_cos, _ = dp.max_pairwise_similarity(v_ext, v_brisc, vf_brisc)
+
     result["nearest_phash_distance"] = distances
     result["exact_sha256_overlap"] = exact
     result["phash_overlap"] = near
-    result["eligible_after_overlap"] = ~(result["exact_sha256_overlap"] | result["phash_overlap"])
+    result["nearest_brisc_cos_sim"] = max_cos
+    result["visual_overlap"] = max_cos >= visual_threshold
+    result["eligible_after_overlap"] = ~(
+        result["exact_sha256_overlap"]
+        | result["phash_overlap"]
+        | result["visual_overlap"]
+        | result["internal_exact_duplicate"]
+    )
     result["eligible_for_strict_eval"] = (
         result["eligible_after_overlap"]
         & result["modality_status"].eq("t1_verified")
@@ -211,8 +271,6 @@ def audit_phash(external: pd.DataFrame, brisc: pd.DataFrame, threshold: int = 6)
 
 
 def apply_verified_metadata(frame: pd.DataFrame, metadata_path: Path | None) -> pd.DataFrame:
-    """Apply a human-verified modality/group table without guessing missing values."""
-
     result = frame.copy()
     if metadata_path is None:
         return result
@@ -221,21 +279,38 @@ def apply_verified_metadata(frame: pd.DataFrame, metadata_path: Path | None) -> 
     missing = required - set(metadata.columns)
     if missing:
         raise ValueError(
-            "Metadata verifikasi wajib memiliki kolom: " + ", ".join(sorted(required))
-            + ". Kurang: " + ", ".join(sorted(missing))
+            "Metadata verifikasi wajib memiliki kolom: "
+            + ", ".join(sorted(required))
+            + ". Kurang: "
+            + ", ".join(sorted(missing))
         )
     metadata = metadata.drop_duplicates("image_path", keep="last").copy()
     metadata["image_path"] = metadata["image_path"].map(lambda value: str(Path(value).resolve()))
     result["image_path"] = result["image_path"].map(lambda value: str(Path(value).resolve()))
     result = result.drop(columns=["modality_status", "group_id", "group_status"], errors="ignore")
     result = result.merge(
-        metadata[["image_path", "modality_status", "group_id"] + (["augmentation_status"] if "augmentation_status" in metadata else [])],
+        metadata[
+            ["image_path", "modality_status", "group_id"]
+            + (["augmentation_status"] if "augmentation_status" in metadata else [])
+        ],
         on="image_path",
         how="left",
         suffixes=("", "_verified"),
     )
-    result["modality_status"] = result["modality_status"].replace("", np.nan).fillna("unknown")
-    result["group_id"] = result["group_id"].replace("", np.nan).fillna("unknown")
+    result["modality_status"] = (
+        result["modality_status"]
+        .astype(object)
+        .where(result["modality_status"].notna(), np.nan)
+        .map(lambda v: np.nan if pd.isna(v) or not str(v).strip() else str(v).strip())
+        .fillna("unknown")
+    )
+    result["group_id"] = (
+        result["group_id"]
+        .astype(object)
+        .where(result["group_id"].notna(), np.nan)
+        .map(lambda v: np.nan if pd.isna(v) or not str(v).strip() else str(v).strip())
+        .fillna("unknown")
+    )
     result["group_status"] = np.where(result["group_id"].eq("unknown"), "missing_patient_id", "verified_patient_id")
     if "augmentation_status_verified" in result:
         result["augmentation_status"] = result["augmentation_status_verified"].fillna(result["augmentation_status"])
@@ -244,8 +319,6 @@ def apply_verified_metadata(frame: pd.DataFrame, metadata_path: Path | None) -> 
 
 
 def mark_strict_eligibility(frame: pd.DataFrame) -> pd.DataFrame:
-    """Keep strict external evaluation closed unless every required audit passes."""
-
     result = frame.copy()
     required_overlap = result.get("eligible_after_overlap", pd.Series(False, index=result.index))
     result["eligible_for_strict_eval"] = (
@@ -254,13 +327,16 @@ def mark_strict_eligibility(frame: pd.DataFrame) -> pd.DataFrame:
         & result["augmentation_status"].eq("not_detected")
         & result["group_status"].eq("verified_patient_id")
     )
+
     def reasons(row: pd.Series) -> str:
         values = []
         if row.get("augmentation_status") == "suspected_augmentation":
             values.append("suspected_augmentation")
         if row.get("modality_status") != "t1_verified":
             values.append("t1_contrast_not_verified")
-        if not bool(row.get("eligible_after_overlap", False)):
+        if bool(row.get("internal_exact_duplicate", False)):
+            values.append("internal_exact_duplicate")
+        if bool(row.get("exact_sha256_overlap", False)) or bool(row.get("phash_overlap", False)) or bool(row.get("visual_overlap", False)):
             values.append("overlap_with_brisc")
         if row.get("group_status") != "verified_patient_id":
             values.append("patient_group_missing")
@@ -271,39 +347,11 @@ def mark_strict_eligibility(frame: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
-def crop_brain_pad_square(image: Image.Image) -> Image.Image:
-    """Remove mostly-black border, pad the brain crop to square, and return RGB."""
-
-    gray = np.asarray(ImageOps.grayscale(image), dtype=np.float32)
-    low, high = np.percentile(gray, [5, 99])
-    threshold = max(3.0, low + 0.12 * (high - low))
-    foreground = gray > threshold
-    rows = np.flatnonzero(foreground.any(axis=1))
-    cols = np.flatnonzero(foreground.any(axis=0))
-    if len(rows) and len(cols):
-        image = image.crop((cols[0], rows[0], cols[-1] + 1, rows[-1] + 1))
-    side = max(image.size)
-    left = (side - image.width) // 2
-    top = (side - image.height) // 2
-    return ImageOps.expand(image, border=(left, top, side - image.width - left, side - image.height - top), fill=0).convert("RGB")
-
-
-def normalize_intensity(image: Image.Image, size: int = 224) -> Image.Image:
-    """Apply robust per-image percentile normalization after brain cropping."""
-
-    image = crop_brain_pad_square(image).resize((size, size), Image.Resampling.LANCZOS)
-    array = np.asarray(ImageOps.grayscale(image), dtype=np.float32)
-    low, high = np.percentile(array, [1, 99])
-    if high <= low:
-        normalized = np.zeros_like(array, dtype=np.uint8)
-    else:
-        normalized = np.clip((array - low) / (high - low) * 255.0, 0, 255).astype(np.uint8)
-    return Image.fromarray(normalized, mode="L").convert("RGB")
+crop_brain_pad_square = dp.crop_brain_pad_square
+normalize_intensity = dp.preprocess_brain_image
 
 
 def make_group_kfold(frame: pd.DataFrame, n_splits: int = 5) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Create leakage-resistant folds; refuse to fake patient groups."""
-
     if "group_id" not in frame or frame["group_id"].eq("unknown").any():
         raise ValueError("GroupKFold diblokir: patient_id/group_id belum tersedia untuk semua gambar.")
     if frame["group_id"].nunique() < n_splits:
@@ -313,40 +361,69 @@ def make_group_kfold(frame: pd.DataFrame, n_splits: int = 5) -> list[tuple[np.nd
 
 
 def write_reports(external: pd.DataFrame, output_dir: Path) -> None:
-    output_dir.mkdir(parents=True, exist_ok=True)
+    managed = rm.prepare_managed_output(output_dir, with_images=False)
+    output_dir = managed.compute_dir
     external.to_csv(output_dir / "mendeley_manifest.csv", index=False)
-    template = external[["image_path", "label"]].copy()
-    template["modality_status"] = "unknown"
-    template["group_id"] = "unknown"
-    template["augmentation_status"] = external["augmentation_status"]
-    template["keep_for_evaluation"] = external.get("keep_for_evaluation", False)
-    template.to_csv(output_dir / "verified_metadata_template.csv", index=False)
-    grouped = external.groupby(["dataset", "label"], dropna=False)
-    report = grouped.size().rename("raw_count").reset_index()
-    report["valid_image_count"] = report["raw_count"]
-    report["after_augmentation_filter"] = (
-        grouped["augmentation_status"].apply(lambda values: (values != "suspected_augmentation").sum()).to_numpy()
-    )
-    report["after_overlap_filter"] = grouped["eligible_after_overlap"].sum().to_numpy()
-    report["suspected_augmentation"] = (
-        grouped["augmentation_status"].apply(lambda values: (values == "suspected_augmentation").sum()).to_numpy()
-    )
-    report["t1_verified"] = (
-        grouped["modality_status"].apply(lambda values: (values == "t1_verified").sum()).to_numpy()
-    )
-    report["phash_overlap"] = grouped["phash_overlap"].sum().to_numpy()
-    report["exact_sha256_overlap"] = grouped["exact_sha256_overlap"].sum().to_numpy()
-    report["strict_eval_eligible"] = grouped["eligible_for_strict_eval"].sum().to_numpy()
-    report["strict_eval_excluded"] = report["raw_count"] - report["strict_eval_eligible"]
-    report.to_csv(output_dir / "report_per_dataset_per_class.csv", index=False)
     if external.empty:
+        template = pd.DataFrame(
+            columns=["image_path", "label", "modality_status", "group_id", "augmentation_status", "keep_for_evaluation"]
+        )
+        template.to_csv(output_dir / "verified_metadata_template.csv", index=False)
+        report = pd.DataFrame(
+            columns=[
+                "dataset",
+                "label",
+                "raw_count",
+                "valid_image_count",
+                "after_augmentation_filter",
+                "after_overlap_filter",
+                "suspected_augmentation",
+                "t1_verified",
+                "phash_overlap",
+                "visual_overlap",
+                "exact_sha256_overlap",
+                "internal_exact_duplicate",
+                "strict_eval_eligible",
+                "strict_eval_excluded",
+            ]
+        )
+        report.to_csv(output_dir / "report_per_dataset_per_class.csv", index=False)
         modality_counts = {}
         augmentation_count = 0
         strict_count = 0
+        patient_id_available = False
     else:
+        template = external[["image_path", "label"]].copy()
+        template["modality_status"] = "unknown"
+        template["group_id"] = "unknown"
+        template["augmentation_status"] = external["augmentation_status"]
+        template["keep_for_evaluation"] = external.get("keep_for_evaluation", False)
+        template.to_csv(output_dir / "verified_metadata_template.csv", index=False)
+        grouped = external.groupby(["dataset", "label"], dropna=False)
+        report = grouped.size().rename("raw_count").reset_index()
+        report["valid_image_count"] = report["raw_count"]
+        report["after_augmentation_filter"] = (
+            grouped["augmentation_status"].apply(lambda values: (values != "suspected_augmentation").sum()).to_numpy()
+        )
+        report["after_overlap_filter"] = grouped["eligible_after_overlap"].sum().to_numpy()
+        report["suspected_augmentation"] = (
+            grouped["augmentation_status"].apply(lambda values: (values == "suspected_augmentation").sum()).to_numpy()
+        )
+        report["t1_verified"] = (
+            grouped["modality_status"].apply(lambda values: (values == "t1_verified").sum()).to_numpy()
+        )
+        report["phash_overlap"] = grouped["phash_overlap"].sum().to_numpy()
+        report["visual_overlap"] = grouped["visual_overlap"].sum().to_numpy()
+        report["exact_sha256_overlap"] = grouped["exact_sha256_overlap"].sum().to_numpy()
+        report["internal_exact_duplicate"] = grouped["internal_exact_duplicate"].sum().to_numpy()
+        report["strict_eval_eligible"] = grouped["eligible_for_strict_eval"].sum().to_numpy()
+        report["strict_eval_excluded"] = report["raw_count"] - report["strict_eval_eligible"]
+        report.to_csv(output_dir / "report_per_dataset_per_class.csv", index=False)
         modality_counts = external["modality_status"].value_counts(dropna=False).to_dict()
         augmentation_count = int((external["augmentation_status"] == "suspected_augmentation").sum())
         strict_count = int(external.get("eligible_for_strict_eval", pd.Series(False, index=external.index)).sum())
+        patient_id_available = bool(external["group_status"].eq("verified_patient_id").all())
+
     summary = {
         "source": "https://data.mendeley.com/datasets/82mtzd8x72/1",
         "doi": "10.17632/82mtzd8x72.1",
@@ -357,9 +434,15 @@ def write_reports(external: pd.DataFrame, output_dir: Path) -> None:
         "t1_candidates": int(modality_counts.get("t1_candidate", 0)),
         "modality_unknown": int(modality_counts.get("unknown", 0)),
         "augmentation_suspected": augmentation_count,
+        "internal_exact_duplicates": int(external["internal_exact_duplicate"].sum()) if not external.empty else 0,
+        "visual_overlap_with_brisc": int(external["visual_overlap"].sum()) if "visual_overlap" in external else 0,
         "strict_evaluation_eligible": strict_count,
-        "patient_id_available": False,
-        "evaluation_status": "blocked_until_T1_and_patient_metadata_are_verified",
+        "patient_id_available": patient_id_available,
+        "evaluation_status": (
+            "eligible_for_strict_evaluation"
+            if strict_count > 0
+            else "blocked_until_T1_and_patient_metadata_are_verified"
+        ),
     }
     (output_dir / "audit_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
@@ -370,6 +453,7 @@ def main() -> None:
     parser.add_argument("--brisc-manifest", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--phash-threshold", type=int, default=6)
+    parser.add_argument("--visual-threshold", type=float, default=dp.NEAR_DUP_THRESHOLD)
     parser.add_argument(
         "--verified-metadata",
         type=Path,
@@ -381,15 +465,21 @@ def main() -> None:
     external = scan_external(args.external_root)
     external = apply_verified_metadata(external, args.verified_metadata)
     brisc = scan_brisc(args.brisc_manifest)
-    audited = audit_phash(external, brisc, args.phash_threshold)
+    audited = audit_phash(external, brisc, args.phash_threshold, args.visual_threshold)
     audited = mark_strict_eligibility(audited)
     write_reports(audited, args.output_dir)
     print(f"Mendeley images terbaca: {len(audited)}")
     print(audited.groupby("label").size().to_string())
-    print(f"pHash overlap <= {args.phash_threshold}: {int(audited['phash_overlap'].sum())}")
-    print(f"SHA-256 overlap: {int(audited['exact_sha256_overlap'].sum())}")
-    print(f"Eligible strict evaluation: {int(audited.get('eligible_for_strict_eval', pd.Series(dtype=bool)).sum())}")
-    print("Evaluasi strict tetap diblokir sampai T1 kontras dan group pasien diverifikasi.")
+    print(f"Internal SHA-256 duplicates: {int(audited['internal_exact_duplicate'].sum())}")
+    print(f"SHA-256 overlap w/ BRISC   : {int(audited['exact_sha256_overlap'].sum())}")
+    print(f"pHash overlap <= {args.phash_threshold}        : {int(audited['phash_overlap'].sum())}")
+    print(f"Visual overlap >= {args.visual_threshold}     : {int(audited['visual_overlap'].sum())}")
+    eligible_count = int(audited.get("eligible_for_strict_eval", pd.Series(dtype=bool)).sum())
+    print(f"Eligible strict evaluation : {eligible_count}")
+    if eligible_count > 0:
+        print("Sebagian/seluruh data lolos verifikasi untuk evaluasi strict.")
+    else:
+        print("Evaluasi strict tetap diblokir sampai T1 kontras dan group pasien diverifikasi.")
 
 
 if __name__ == "__main__":

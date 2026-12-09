@@ -1,0 +1,19 @@
+pemeriksaan,nilai,status,catatan
+sumber split diaudit,rekonstruksi data_pipeline.py,info,belum ada manifest run aktif
+duplikat exact train-test dibuang,9,info,
+duplikat exact internal train dibuang,36,info,
+klaster near-duplicate train-test dibuang,977,info,
+jumlah sampel aktif (train_asli / val / test),3177 / 801 / 1000,info,
+path identik train vs val,0,PASS,
+hash SHA-256 identik train vs val,0,PASS,
+path identik train vs test,0,PASS,
+hash SHA-256 identik train vs test,0,PASS,
+path identik val vs test,0,PASS,
+hash SHA-256 identik val vs test,0,PASS,
+irisan group_id train vs val,0,PASS,
+duplikat hash internal di dalam test resmi,5,INFO,test resmi dipertahankan utuh; metrik test deduplikasi juga dilaporkan terpisah
+"kebocoran visual val->train (>= 0.95, normal+hflip)",0,PASS,"max=0.9497, median=0.8713"
+"kebocoran visual test->train (>= 0.95, normal+hflip)",0,PASS,"max=0.9497, median=0.8748"
+"kebocoran visual test->val (>= 0.95, normal+hflip)",0,PASS,"max=0.9496, median=0.8111"
+selisih median kemiripan val->train vs test->train,0.8713 vs 0.8748 (delta=-0.0035),PASS,distribusi val setara dengan test (tidak bias optimistis)
+smote_sources.csv,tidak aktif / belum ada run SMOTE,info,

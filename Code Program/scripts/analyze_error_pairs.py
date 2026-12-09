@@ -1,13 +1,25 @@
-"""Analisis kesalahan pasangan kelas dari hasil evaluasi EdgeNeXt yang sudah ada."""
+"""Analisis kesalahan pasangan kelas dari hasil evaluasi EdgeNeXt aktif.
+
+Mendukung folder run ``hasil_edgenext/current`` maupun timestamped, dan otomatis
+membersihkan komputasi lama pada folder output analisis sebelum menulis hasil baru.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = PROJECT_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import run_manager as rm  # noqa: E402
 
 
 def detect_plane(path: str) -> str:
@@ -21,19 +33,6 @@ def detect_plane(path: str) -> str:
     return "unknown"
 
 
-def latest_run(root: Path) -> Path:
-    runs = [
-        path
-        for path in root.iterdir()
-        if path.is_dir()
-        and re.fullmatch(r"\d{8}_\d{6}", path.name)
-        and (path / "03_final" / "predictions_test.csv").is_file()
-    ]
-    if not runs:
-        raise FileNotFoundError(f"Tidak ada run ditemukan di {root}")
-    return max(runs, key=lambda path: path.name)
-
-
 def load_metrics(path: Path) -> dict:
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
@@ -41,17 +40,18 @@ def load_metrics(path: Path) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", type=Path, default=None, help="Folder run hasil_edgenext; default: run terbaru")
+    parser.add_argument("--run", type=Path, default=None, help="Folder run hasil_edgenext; default: run aktif terbaru")
     parser.add_argument("--output", type=Path, default=None, help="Folder output analisis")
     args = parser.parse_args()
 
-    project_root = Path(__file__).resolve().parents[1]
-    runs_root = project_root / "hasil_edgenext"
-    run = (args.run or latest_run(runs_root)).resolve()
+    runs_root = PROJECT_ROOT / "hasil_edgenext"
+    run = (args.run or rm.resolve_active_run_dir(runs_root)).resolve()
     final_dir = run / "03_final"
     comparison_dir = run / "04_comparison"
-    output = (args.output or comparison_dir / "error_pair_analysis").resolve()
-    output.mkdir(parents=True, exist_ok=True)
+    output_base = (args.output or comparison_dir / "error_pair_analysis").resolve()
+
+    managed = rm.prepare_managed_output(output_base, with_images=False)
+    output = managed.compute_dir
 
     predictions = pd.read_csv(final_dir / "predictions_test.csv")
     predictions["plane"] = predictions["image_path"].map(detect_plane)
@@ -60,7 +60,7 @@ def main() -> None:
         bins=[-float("inf"), 0.70, 0.90, float("inf")],
         labels=["low_<0.70", "medium_0.70-0.90", "high_>0.90"],
     )
-    wrong = predictions[~predictions["correct"]].copy()
+    wrong = predictions[~predictions["correct"].astype(bool)].copy()
     wrong.to_csv(output / "misclassified_detailed.csv", index=False)
 
     pair = (
@@ -91,9 +91,8 @@ def main() -> None:
     confidence.to_csv(output / "error_confidence_bands.csv", index=False)
 
     metrics = load_metrics(final_dir / "metrics_test.json")
-    baseline_metrics = load_metrics(run / "01_baseline" / "metrics_test.json")
-    tuning_path = run / "02_tuning" / "tuning_results.csv"
-    tuning = pd.read_csv(tuning_path) if tuning_path.is_file() else pd.DataFrame()
+    baseline_metrics_path = run / "01_baseline" / "metrics_test.json"
+    baseline_metrics = load_metrics(baseline_metrics_path) if baseline_metrics_path.is_file() else {}
 
     report_lines = [
         "# Analisis Kesalahan Pasangan Kelas EdgeNeXt",
@@ -121,17 +120,6 @@ def main() -> None:
                 f"| {row.true_label} | {row.predicted_label} | {int(row.errors)} | {row.mean_confidence:.4f} |"
             )
     report_lines += [
-        "",
-        "## Interpretasi",
-        "",
-        "- Pasangan dengan jumlah error terbesar menjadi prioritas analisis visual dan eksperimen optimasi.",
-        "- Confidence tinggi pada prediksi salah menunjukkan kesalahan yang lebih sistematis; confidence rendah menunjukkan contoh ambigu atau sulit.",
-        "- Distribusi orientasi hanya bersifat indikatif karena orientasi diperoleh dari token nama file.",
-        "- Grad-CAM dapat digunakan untuk melihat area yang memengaruhi model, tetapi bukan bukti segmentasi tumor.",
-        "",
-        "## Status konsistensi optimasi",
-        "",
-        "Hasil ini belum membuktikan konsistensi lintas random seed. Konsistensi harus diuji dengan menjalankan konfigurasi terbaik pada beberapa seed dan melaporkan rata-rata serta standar deviasi macro F1, recall kelas sulit, dan jumlah error pasangan.",
         "",
         "## Artefak",
         "",

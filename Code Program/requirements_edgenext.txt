@@ -5,6 +5,7 @@ pillow
 reportlab
 matplotlib
 seaborn
+scipy
 scikit-learn
 psutil
 jupyter

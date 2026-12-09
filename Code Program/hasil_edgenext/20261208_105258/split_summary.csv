@@ -1,5 +1,0 @@
-label,train,validation,test
-pituitary,1098,267,300
-meningioma,965,243,306
-glioma,888,221,254
-no_tumor,847,211,140
