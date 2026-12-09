@@ -1,0 +1,15 @@
+Ringkasan eksperimen EdgeNeXt BRISC2025
+
+DATASET & ANTI-LEAKAGE
+- Lokasi: E:\CNN(Tumor otak)\Code Program\brisc2025-v6\brisc2025\classification_task
+- Kelas: glioma, meningioma, no_tumor, pituitary
+- Status audit leakage: PASS_ZERO_LEAKAGE
+
+HASIL EDGENEXT
+- Accuracy: 0.969
+- Macro F1: 0.971419964702279
+- ROC-AUC OVR macro: 0.9980028137108039
+
+LOKASI OUTPUT
+- Komputasi aktif (otomatis bersih saat re-run): E:\CNN(Tumor otak)\Code Program\hasil_edgenext\current
+- Arsip gambar run ini (tidak dihapus saat re-run): E:\CNN(Tumor otak)\Code Program\hasil_edgenext\gambar\folder_2

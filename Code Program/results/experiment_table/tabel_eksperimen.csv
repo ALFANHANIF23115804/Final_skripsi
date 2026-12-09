@@ -1,0 +1,2 @@
+﻿run,SMOTE,seed,checkpoint,folder_training,tahap,TTA,akurasi,macro_F1,gambar_salah,folder_evaluasi,catatan
+current,Ya,42,hasil_edgenext/current/01_baseline/best_model.pt,hasil_edgenext/current,edgenext,Ya,0.9690,0.9714,31,-,

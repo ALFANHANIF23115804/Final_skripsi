@@ -1,0 +1,12 @@
+item,count
+train_original,5000
+train_test_exact_duplicates_removed,9
+train_internal_exact_duplicates_removed,36
+train_test_direct_near_duplicates_removed,796
+train_test_transitive_cluster_removed,181
+train_test_total_near_cluster_removed,977
+train_after_cleanup,3978
+train_split_final,3177
+validation_split_final,801
+test_original_unchanged,1000
+test_internal_exact_duplicates_flagged,5

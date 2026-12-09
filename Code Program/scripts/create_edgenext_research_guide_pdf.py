@@ -39,7 +39,7 @@ def _find_latest_gradcam() -> Path | None:
     latest_img = rm.latest_image_folder(PROJECT_ROOT / "hasil_edgenext")
     candidates: list[Path] = []
     if latest_img is not None:
-        candidates.append(latest_img / "04_comparison" / "gradcam_example.png")
+        candidates.append(latest_img / "02_analysis" / "gradcam_example.png")
     candidates.extend(sorted((PROJECT_ROOT / "results").rglob("gradcam_vs_mask_*.png"), reverse=True))
     candidates.extend(sorted((PROJECT_ROOT / "results").rglob("correct_*_*.png"), reverse=True))
     return next((p for p in candidates if p.is_file()), None)
@@ -49,7 +49,7 @@ PREVIOUS_GRADCAM = _find_latest_gradcam()
 TMP_ROOT = PROJECT_ROOT / "tmp" / "pdfs" / "edgenext_guide"
 SCREENSHOT_DIR = TMP_ROOT / "cell_screenshots"
 OUTPUT_DIR = PROJECT_ROOT / "output" / "pdf"
-OUTPUT_PDF = OUTPUT_DIR / "panduan_alur_penelitian_edgenext_cell_1-19.pdf"
+OUTPUT_PDF = OUTPUT_DIR / "panduan_alur_penelitian_edgenext_cell_1-18.pdf"
 
 
 CELL_INFO = {
@@ -114,7 +114,7 @@ CELL_INFO = {
         "topic": "Memanggil EdgeNeXt dari timm dan mengganti classifier terakhir menjadi empat kelas.",
         "function": "Membangun model CNN ringan yang belajar membedakan glioma, meningioma, pituitary, dan no_tumor.",
         "output": "Arsitektur model, jumlah parameter, parameter trainable, dan ukuran model.",
-        "note": "Penelitian ini memakai satu keluarga model saja. Perbandingan dilakukan sebelum dan sesudah tuning.",
+        "note": "Penelitian ini memakai satu arsitektur model EdgeNeXt baseline.",
     },
     10: {
         "title": "Fungsi training",
@@ -131,77 +131,70 @@ CELL_INFO = {
         "note": "Macro F1 dan recall setiap kelas harus dibaca bersama confusion matrix, bukan accuracy saja.",
     },
     12: {
-        "title": "Training baseline",
-        "topic": "Melatih EdgeNeXt dengan konfigurasi awal.",
-        "function": "Membuat hasil awal sebagai pembanding sebelum parameter tuning dilakukan.",
-        "output": "Model baseline, metrik baseline, waktu training, dan penggunaan memory.",
-        "note": "Baseline bukan model yang buruk; baseline adalah titik awal untuk mengukur pengaruh tuning.",
+        "title": "Training dan evaluasi EdgeNeXt baseline",
+        "topic": "Melatih EdgeNeXt baseline pada split bebas-leakage dan mengevaluasinya pada test set resmi.",
+        "function": "Menghasilkan model baseline utama dan metrik uji akhir tanpa kebocoran data.",
+        "output": "Model baseline, metrik test, waktu training, dan penggunaan memory.",
+        "note": "Bobot terbaik dipilih hanya berdasarkan validation macro F1.",
     },
     13: {
-        "title": "Tuning EdgeNeXt",
-        "topic": "Mencoba beberapa kombinasi learning rate, dropout, weight decay, dan label smoothing.",
-        "function": "Mencari konfigurasi EdgeNeXt yang menghasilkan validation macro F1 terbaik.",
-        "output": "Tabel tuning_results.csv dan best_config.",
-        "note": "Pemilihan konfigurasi berdasarkan validation macro F1, bukan hanya accuracy.",
+        "title": "Ringkasan metrik dan resource model",
+        "topic": "Merangkum metrik performa, waktu training/inferensi, memory, parameter, dan ukuran model baseline.",
+        "function": "Menyajikan tabel ringkas hasil akhir EdgeNeXt baseline.",
+        "output": "model_summary.csv dan identifikasi kelas tersulit berdasarkan recall.",
+        "note": "Membantu pelaporan kinerja dan efisiensi komputasi secara terpadu.",
     },
     14: {
-        "title": "Perbandingan baseline dan tuning",
-        "topic": "Membandingkan metrik performa, waktu, memory, parameter, dan ukuran model.",
-        "function": "Menjawab apakah tuning benar-benar meningkatkan EdgeNeXt tanpa retraining ulang.",
-        "output": "baseline_vs_tuning.csv dan kesimpulan otomatis tentang perubahan accuracy serta macro F1.",
-        "note": "Tuning dianggap berhasil jika macro F1 meningkat tanpa trade-off yang tidak dapat diterima.",
-    },
-    15: {
         "title": "Contoh prediksi benar dan salah",
-        "topic": "Menampilkan contoh gambar yang diprediksi benar dan salah oleh model final.",
+        "topic": "Menampilkan contoh gambar yang diprediksi benar dan salah oleh model baseline.",
         "function": "Membantu memahami jenis gambar yang mudah dan sulit dikenali model.",
-        "output": "correct_examples.png dan wrong_examples.png.",
+        "output": "correct_examples.png dan wrong_examples.png di folder gambar berurutan.",
         "note": "Kesalahan prediksi perlu dibaca bersama confusion matrix untuk mengetahui pola kelas yang tertukar.",
     },
-    16: {
-        "title": "Grad-CAM dan perbandingan skala fitur",
-        "topic": "Membuat heatmap multi-layer untuk melihat area gambar yang paling memengaruhi keputusan model.",
+    15: {
+        "title": "Grad-CAM selaras input model",
+        "topic": "Membuat heatmap multi-stage untuk melihat area gambar yang paling memengaruhi keputusan model.",
         "function": "Memberikan interpretasi visual beserta uji occlusion top-10% dibanding acak.",
         "output": "gradcam_example.png dan gradcam_example_layer_stats.csv.",
-        "note": "Heatmap yang baik seharusnya lebih fokus pada area anatomi atau tumor yang relevan, bukan latar belakang.",
+        "note": "Heatmap disejajarkan langsung dengan citra otak ter-preprocess yang dilihat model.",
+    },
+    16: {
+        "title": "Menyimpan konfigurasi dan ringkasan",
+        "topic": "Menyimpan seluruh konfigurasi, lokasi data, hasil audit leakage, dan ringkasan hasil baseline.",
+        "function": "Membuat eksperimen terdokumentasi dan mudah dilaporkan dalam penelitian.",
+        "output": "experiment_config.json dan summary.txt.",
+        "note": "Mencatat lokasi komputasi aktif serta folder arsip gambar run tersebut.",
     },
     17: {
-        "title": "Menyimpan konfigurasi dan ringkasan",
-        "topic": "Menyimpan seluruh konfigurasi, lokasi data, model, keterbatasan, dan ringkasan hasil.",
-        "function": "Membuat eksperimen terdokumentasi dan mudah dilaporkan dalam skripsi.",
-        "output": "experiment_config.json dan summary.txt.",
-        "note": "BRISC2025 tidak menyediakan patient_id yang jelas, sehingga evaluasi utama berada pada tingkat gambar.",
-    },
-    18: {
         "title": "Audit overfitting",
         "topic": "Membandingkan training macro F1 dengan validation macro F1 pada epoch terbaik dan epoch terakhir.",
         "function": "Mencari indikasi bahwa model hanya menghafal data training.",
         "output": "overfitting_audit.csv dan kesimpulan gap training-validation.",
         "note": "Perbedaan training-validation perlu dibaca bersama metrik test internal.",
     },
-    19: {
+    18: {
         "title": "Audit dataset eksternal Mendeley dan verifikasi ukuran 224",
-        "topic": "Memindai dataset eksternal Mendeley, cek overlap SHA-256/pHash dengan BRISC2025, dan verifikasi tensor 3x224x224.",
+        "topic": "Memindai dataset eksternal Mendeley, cek overlap SHA-256/pHash/visual dengan BRISC2025, dan verifikasi tensor 3x224x224.",
         "function": "Menjaga integritas evaluasi eksternal agar tidak bocor atau salah ukuran input.",
-        "output": "Folder 05_external_mendeley_audit berisi manifest, audit_summary.json, dan report_per_dataset_per_class.csv.",
+        "output": "Folder 03_external_mendeley_audit berisi manifest, audit_summary.json, dan report_per_dataset_per_class.csv.",
         "note": "Evaluasi strict tetap diblokir sampai T1-kontras dan patient/group metadata diverifikasi.",
     },
 }
 
 
 def load_cell_sources() -> dict[int, str]:
-    notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
+    notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8-sig"))
     sources: dict[int, str] = {}
     for cell in notebook["cells"]:
         source = "".join(cell.get("source", []))
         match = re.search(r"# Cell (\d+) -", source)
         if match:
             number = int(match.group(1))
-            if 1 <= number <= 19:
+            if 1 <= number <= 18:
                 sources[number] = source.strip()
-    missing = sorted(set(range(1, 20)) - set(sources))
+    missing = sorted(set(range(1, 19)) - set(sources))
     if missing:
-        raise RuntimeError(f"Cell 1-19 tidak lengkap pada notebook: {missing}")
+        raise RuntimeError(f"Cell 1-18 tidak lengkap pada notebook: {missing}")
     return sources
 
 
@@ -299,15 +292,13 @@ def make_flowchart_images() -> tuple[Path, Path]:
     draw.text((55, 35), "Flowchart utama penelitian", font=title_font, fill="#123047")
     boxes = [
         ("1. Dataset BRISC2025", "JPG 2D, empat kelas", "#d9eff2"),
-        ("2. Pemeriksaan data", "jumlah kelas, file rusak, duplikasi", "#e4f2e9"),
-        ("3. Split data", "train 80%, validation 20%, test tetap", "#eaf0fb"),
-        ("4. Preprocessing", "RGB, resize 224x224, normalisasi", "#f7ecd5"),
-        ("5. DataLoader", "membuat batch untuk CPU/GPU", "#f1e2ef"),
-        ("6. EdgeNeXt baseline", "belajar dengan konfigurasi awal", "#d9eff2"),
-        ("7. Evaluasi baseline", "accuracy, macro F1, recall, confusion matrix", "#e4f2e9"),
-        ("8. Tuning EdgeNeXt", "mencari learning rate, dropout, dan parameter terbaik", "#eaf0fb"),
-        ("9. Model final", "training ulang memakai konfigurasi terbaik", "#f7ecd5"),
-        ("10. Evaluasi dan laporan", "perbandingan, Grad-CAM, overfitting, data eksternal", "#f1e2ef"),
+        ("2. Pemeriksaan & anti-leakage", "exact SHA-256, near-dup 48x48 + hflip, klaster transitif", "#e4f2e9"),
+        ("3. Split grup terstratifikasi", "train 80%, validation 20%, test resmi tetap utuh", "#eaf0fb"),
+        ("4. Preprocessing & SMOTE train", "crop otak, pad persegi, 224x224, normalisasi", "#f7ecd5"),
+        ("5. DataLoader", "batch deterministik untuk CPU/GPU", "#f1e2ef"),
+        ("6. Training EdgeNeXt baseline", "early stopping berbasis validation macro F1", "#d9eff2"),
+        ("7. Evaluasi test resmi", "accuracy, macro F1, ROC-AUC, confusion matrix", "#e4f2e9"),
+        ("8. Analisis, Grad-CAM & audit", "ringkasan, contoh prediksi, overfitting, audit Mendeley", "#f1e2ef"),
     ]
     x1, x2 = 130, 1370
     y = 115
@@ -323,18 +314,15 @@ def make_flowchart_images() -> tuple[Path, Path]:
     canvas.save(main_path)
 
     branch_path = flow_dir / "flowchart_training_branch.png"
-    canvas = Image.new("RGB", (1800, 1100), "#f7fbfc")
+    canvas = Image.new("RGB", (1800, 760), "#f7fbfc")
     draw = ImageDraw.Draw(canvas)
-    draw.text((55, 35), "Flowchart training, tuning, dan evaluasi", font=title_font, fill="#123047")
+    draw.text((55, 35), "Flowchart training baseline dan evaluasi", font=title_font, fill="#123047")
     nodes = {
-        "start": (80, 430, 450, 610, "DataLoader\ntrain + validation"),
-        "base": (600, 180, 1040, 360, "Baseline\nkonfigurasi awal"),
-        "tune": (600, 680, 1040, 860, "Tuning terbatas\nvalidation macro F1"),
-        "test_base": (1190, 180, 1660, 360, "Evaluasi baseline\nmodel dan resource"),
-        "final": (1190, 680, 1660, 860, "Model final\nkonfigurasi terbaik"),
-        "compare": (1190, 430, 1660, 610, "Perbandingan\nbaseline vs tuning"),
+        "start": (80, 260, 470, 440, "DataLoader bebas-leakage\ntrain + validation"),
+        "base": (620, 260, 1080, 440, "EdgeNeXt baseline\npilih best val macro F1"),
+        "test_base": (1230, 260, 1710, 440, "Evaluasi test resmi\nGrad-CAM & audit"),
     }
-    for fill, key in [("#d9eff2", "start"), ("#e4f2e9", "base"), ("#eaf0fb", "tune"), ("#f7ecd5", "test_base"), ("#f7ecd5", "final"), ("#f1e2ef", "compare")]:
+    for fill, key in [("#d9eff2", "start"), ("#e4f2e9", "base"), ("#f7ecd5", "test_base")]:
         x1, y1, x2, y2, text = nodes[key]
         draw.rounded_rectangle((x1, y1, x2, y2), radius=24, fill=fill, outline="#6c9eaa", width=3)
         lines = text.split("\n")
@@ -350,14 +338,10 @@ def make_flowchart_images() -> tuple[Path, Path]:
         right = (end[0] - size * math.cos(angle + 0.5), end[1] - size * math.sin(angle + 0.5))
         draw.polygon([end, left, right], fill="#3f7180")
 
-    arrow((450, 480), (600, 270))
-    arrow((450, 560), (600, 770))
-    arrow((1040, 270), (1190, 270))
-    arrow((1040, 770), (1190, 770))
-    arrow((1425, 360), (1425, 430))
-    arrow((1425, 680), (1425, 610))
-    draw.text((520, 405), "training", font=small_font, fill="#5b6b77")
-    draw.text((520, 875), "mencari konfigurasi", font=small_font, fill="#5b6b77")
+    arrow((470, 350), (620, 350))
+    arrow((1080, 350), (1230, 350))
+    draw.text((505, 305), "training", font=small_font, fill="#5b6b77")
+    draw.text((1115, 305), "evaluasi", font=small_font, fill="#5b6b77")
     canvas.save(branch_path)
     return main_path, branch_path
 
@@ -430,11 +414,11 @@ def build_pdf() -> Path:
     story.append(Paragraph("Panduan Alur Penelitian", styles["CoverTitle"]))
     story.append(Paragraph("Klasifikasi Tumor Otak BRISC2025 menggunakan EdgeNeXt", styles["CoverTitle"]))
     story.append(Spacer(1, 0.3 * cm))
-    story.append(Paragraph("Penjelasan sederhana Cell 1 sampai Cell 19 untuk dipelajari dan dipresentasikan", styles["CoverSub"]))
+    story.append(Paragraph("Penjelasan sederhana Cell 1 sampai Cell 18 untuk dipelajari dan dipresentasikan", styles["CoverSub"]))
     story.append(Spacer(1, 1.2 * cm))
     cover_table = Table([
         [Paragraph("Dataset", styles["LabelID"]), Paragraph("BRISC2025, gambar MRI T1 dalam JPG 2D", styles["BodyID"])],
-        [Paragraph("Model", styles["LabelID"]), Paragraph("EdgeNeXt, satu model dengan perbandingan sebelum dan sesudah tuning", styles["BodyID"])],
+        [Paragraph("Model", styles["LabelID"]), Paragraph("EdgeNeXt baseline (arsitektur tunggal)", styles["BodyID"])],
         [Paragraph("Bahasa program", styles["LabelID"]), Paragraph("Python 3.10, PyTorch, torchvision, timm", styles["BodyID"])],
         [Paragraph("Tujuan", styles["LabelID"]), Paragraph("Mengukur performa, waktu, memory, generalisasi, dan interpretasi model", styles["BodyID"])],
     ], colWidths=[3.0 * cm, 12.2 * cm])
@@ -457,16 +441,13 @@ def build_pdf() -> Path:
     story.append(Paragraph("Alur besar penelitian", styles["SectionTitle"]))
     flow_lines = [
         "Dataset BRISC2025 JPG 2D",
-        "-> Pemeriksaan dan pembersihan data",
+        "-> Pemeriksaan dan pembersihan data (anti-leakage)",
         "-> Split train, validation, dan test",
         "-> Preprocessing dan DataLoader",
         "-> EdgeNeXt baseline",
-        "-> Evaluasi baseline",
-        "-> Tuning EdgeNeXt",
-        "-> Training model final",
-        "-> Evaluasi final dan perbandingan",
-        "-> Grad-CAM dan audit overfitting",
-        "-> Kesimpulan penelitian",
+        "-> Evaluasi test baseline",
+        "-> Ringkasan, Grad-CAM, dan audit overfitting",
+        "-> Audit dataset eksternal Mendeley",
     ]
     flow_table = Table([[Paragraph("<br/>".join(flow_lines), styles["FlowID"])]], colWidths=[16.8 * cm])
     flow_table.setStyle(TableStyle([
@@ -479,13 +460,13 @@ def build_pdf() -> Path:
     ]))
     story.append(flow_table)
     story.append(Spacer(1, 0.35 * cm))
-    story.append(Paragraph("Inti penelitian: model yang dipakai tetap EdgeNeXt. Yang dibandingkan adalah EdgeNeXt dengan konfigurasi awal dan EdgeNeXt setelah tuning. Data test tidak boleh dipakai untuk memilih konfigurasi.", styles["BodyID"]))
-    story.append(Paragraph("Catatan dataset: BRISC2025 sudah berupa JPG 2D. Karena tidak ada hubungan antar-slice dan patient_id yang jelas, penelitian utama dievaluasi pada tingkat gambar, bukan tingkat pasien.", styles["BodyID"]))
+    story.append(Paragraph("Inti penelitian: model tunggal EdgeNeXt baseline dilatih pada split bebas-leakage, dipilih berdasarkan validation macro F1, lalu dievaluasi sekali pada test set resmi.", styles["BodyID"]))
+    story.append(Paragraph("Catatan dataset: BRISC2025 sudah berupa JPG 2D. Mitigasi data leakage dilakukan dengan deduplikasi exact SHA-256, near-duplicate 48x48 (normal + horizontal flip), dan penghapusan klaster transitif.", styles["BodyID"]))
     story.append(PageBreak())
 
     flow_main, flow_branch = make_flowchart_images()
     story.append(Paragraph("Flowchart detail penelitian", styles["SectionTitle"]))
-    story.append(Paragraph("Diagram ini menunjukkan urutan kerja dari data mentah sampai kesimpulan. Setiap kotak akan dijelaskan lebih detail pada Cell 1 sampai Cell 19.", styles["BodyID"]))
+    story.append(Paragraph("Diagram ini menunjukkan urutan kerja dari data mentah sampai laporan akhir. Setiap kotak dijelaskan lebih detail pada Cell 1 sampai Cell 18.", styles["BodyID"]))
     with Image.open(flow_main) as main_img:
         main_w, main_h = main_img.size
     main_width = 16.6 * cm
@@ -493,8 +474,8 @@ def build_pdf() -> Path:
     story.append(RLImage(str(flow_main), width=main_width, height=main_height))
     story.append(PageBreak())
 
-    story.append(Paragraph("Flowchart training dan perbandingan", styles["SectionTitle"]))
-    story.append(Paragraph("Baseline digunakan sebagai hasil awal. Tuning mencari konfigurasi yang lebih baik berdasarkan validation macro F1. Setelah itu model final diuji dengan data test yang sama.", styles["BodyID"]))
+    story.append(Paragraph("Flowchart training dan evaluasi baseline", styles["SectionTitle"]))
+    story.append(Paragraph("Model EdgeNeXt baseline dilatih pada data train dan dipantau dengan validation macro F1, lalu dievaluasi sekali pada data test resmi.", styles["BodyID"]))
     with Image.open(flow_branch) as branch_img:
         branch_w, branch_h = branch_img.size
     branch_width = 16.6 * cm
@@ -529,7 +510,7 @@ def build_pdf() -> Path:
         story.append(Paragraph("Catatan: hasil angka baru seperti accuracy, confusion matrix, dan Grad-CAM baru akan diperbarui setelah notebook dijalankan ulang. PDF ini tidak mengarang hasil training baru.", styles["BodyID"]))
         story.append(PageBreak())
 
-    for number in range(1, 20):
+    for number in range(1, 19):
         info = CELL_INFO[number]
         screenshot = make_code_screenshot(number, sources[number])
         story.append(Paragraph(f"Cell {number}: {info['title']}", styles["CellTitle"]))
@@ -569,7 +550,7 @@ def build_pdf() -> Path:
         "DATA_DIR menunjuk ke folder classification_task yang benar.",
         "GPU/CUDA sudah terdeteksi jika ingin training dengan GPU.",
         "Folder hasil_edgenext boleh kosong agar hasil tidak tertumpuk.",
-        "Cell dijalankan berurutan dari Cell 1 sampai Cell 19.",
+        "Cell dijalankan berurutan dari Cell 1 sampai Cell 18.",
         "Early stopping boleh menghentikan training sebelum epoch maksimum.",
         "Macro F1, recall, dan confusion matrix dibaca bersama accuracy.",
         "Hasil training tidak boleh langsung dianggap diagnosis medis.",

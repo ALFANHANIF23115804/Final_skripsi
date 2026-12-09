@@ -1,0 +1,8 @@
+{
+  "synthetic_count": 143,
+  "unique_parents": 260,
+  "parents_in_val": 0,
+  "parents_in_test": 0,
+  "parents_outside_train": 0,
+  "status": "PASS_ZERO_LEAKAGE"
+}

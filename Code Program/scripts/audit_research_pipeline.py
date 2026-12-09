@@ -1,4 +1,4 @@
-"""Audit fungsi teknis, anti-leakage, dan kelengkapan eksperimen pipeline EdgeNeXt."""
+"""Audit fungsi teknis, anti-leakage, dan kelengkapan eksperimen pipeline EdgeNeXt (tanpa tuning)."""
 
 from __future__ import annotations
 
@@ -31,15 +31,12 @@ def main() -> None:
         for cell in notebook["cells"]
         if cell.get("cell_type") == "code"
     ]
-    source = "\n".join(code_cells)
     for index, code in enumerate(code_cells, start=1):
         ast.parse(code, f"notebook_code_cell_{index}")
 
     run = rm.resolve_active_run_dir(RUNS_ROOT)
     baseline = run / "01_baseline"
-    tuning = run / "02_tuning"
-    final = run / "03_final"
-    comparison = run / "04_comparison"
+    analysis = run / "02_analysis"
     checks: list[dict[str, object]] = []
 
     required_outputs = [
@@ -48,15 +45,12 @@ def main() -> None:
         run / "test_manifest.csv",
         run / "leakage_assertions.json",
         baseline / "best_model.pt",
+        baseline / "config.json",
         baseline / "metrics_test.json",
         baseline / "classification_report_test.csv",
         baseline / "predictions_test.csv",
-        tuning / "tuning_results.csv",
-        final / "best_model.pt",
-        final / "metrics_test.json",
-        final / "classification_report_test.csv",
-        final / "predictions_test.csv",
-        comparison / "baseline_vs_tuning.csv",
+        analysis / "model_summary.csv",
+        analysis / "experiment_config.json",
     ]
     missing = [str(path) for path in required_outputs if not path.is_file()]
     checks.append(
@@ -91,46 +85,19 @@ def main() -> None:
         )
     )
 
-    if (tuning / "tuning_results.csv").is_file():
-        tuning_table = pd.read_csv(tuning / "tuning_results.csv")
-        checks.append(check("Tuning berjalan", len(tuning_table) > 0, f"{len(tuning_table)} trial tersimpan"))
-        checks.append(
-            check(
-                "Pemilihan validation macro F1",
-                "best_validation_macro_f1" in tuning_table.columns and "best_validation_macro_f1" in source,
-                "Model dipilih berdasarkan validation macro F1 (tanpa menyentuh test set)",
-            )
-        )
-
-    config_paths = [baseline / "config.json", *sorted(tuning.glob("trial_*/config.json"))]
-    configs = [json.loads(path.read_text(encoding="utf-8")) for path in config_paths if path.is_file()]
-    for field in ["drop_rate", "learning_rate", "weight_decay", "label_smoothing"]:
-        values = sorted({str(config.get(field)) for config in configs})
-        checks.append(
-            check(
-                f"Variasi eksperimen {field}",
-                len(values) > 1,
-                f"Nilai yang tersimpan: {values}" if len(values) > 1 else f"Hanya satu nilai: {values}",
-            )
-        )
-
-    per_config = []
-    for path in [baseline / "config.json", *sorted(tuning.glob("trial_*/config.json")), final / "config.json"]:
-        if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            per_config.append((str(path), "random_seed" in data))
-    missing_seed = [path for path, has_seed in per_config if not has_seed]
+    cfg_path = baseline / "config.json"
+    has_seed = cfg_path.is_file() and ("random_seed" in json.loads(cfg_path.read_text(encoding="utf-8")))
     checks.append(
         check(
-            "Seed tersimpan per konfigurasi",
-            not missing_seed,
-            "Semua config menyimpan random_seed" if not missing_seed else f"Belum ada random_seed di: {missing_seed}",
+            "Seed tersimpan di konfigurasi",
+            has_seed,
+            "config.json menyimpan random_seed" if has_seed else "random_seed belum tersimpan di config.json",
         )
     )
 
-    if (final / "metrics_test.json").is_file() and (final / "predictions_test.csv").is_file():
-        metrics = json.loads((final / "metrics_test.json").read_text(encoding="utf-8"))
-        predictions = pd.read_csv(final / "predictions_test.csv")
+    if (baseline / "metrics_test.json").is_file() and (baseline / "predictions_test.csv").is_file():
+        metrics = json.loads((baseline / "metrics_test.json").read_text(encoding="utf-8"))
+        predictions = pd.read_csv(baseline / "predictions_test.csv")
         checks.append(
             check(
                 "Prediksi dan metrik konsisten",
@@ -152,8 +119,8 @@ def main() -> None:
     ]
     for item in checks:
         report_lines.append(f"| {item['check']} | {item['status']} | {item['detail']} |")
-    comparison.mkdir(parents=True, exist_ok=True)
-    output = comparison / "research_pipeline_audit.md"
+    analysis.mkdir(parents=True, exist_ok=True)
+    output = analysis / "research_pipeline_audit.md"
     output.write_text("\n".join(report_lines) + "\n", encoding="utf-8")
     print("\n".join(f"[{item['status']}] {item['check']}: {item['detail']}" for item in checks))
     print(f"\nAudit tersimpan di: {output}")

@@ -1,8 +1,4 @@
-"""Analisis kesalahan pasangan kelas dari hasil evaluasi EdgeNeXt aktif.
-
-Mendukung folder run ``hasil_edgenext/current`` maupun timestamped, dan otomatis
-membersihkan komputasi lama pada folder output analisis sebelum menulis hasil baru.
-"""
+"""Analisis kesalahan pasangan kelas dari hasil evaluasi EdgeNeXt aktif (tanpa tuning)."""
 
 from __future__ import annotations
 
@@ -46,14 +42,14 @@ def main() -> None:
 
     runs_root = PROJECT_ROOT / "hasil_edgenext"
     run = (args.run or rm.resolve_active_run_dir(runs_root)).resolve()
-    final_dir = run / "03_final"
-    comparison_dir = run / "04_comparison"
-    output_base = (args.output or comparison_dir / "error_pair_analysis").resolve()
+    model_dir = run / "01_baseline"
+    analysis_dir = run / "02_analysis"
+    output_base = (args.output or analysis_dir / "error_pair_analysis").resolve()
 
     managed = rm.prepare_managed_output(output_base, with_images=False)
     output = managed.compute_dir
 
-    predictions = pd.read_csv(final_dir / "predictions_test.csv")
+    predictions = pd.read_csv(model_dir / "predictions_test.csv")
     predictions["plane"] = predictions["image_path"].map(detect_plane)
     predictions["confidence_band"] = pd.cut(
         predictions["confidence"],
@@ -90,9 +86,7 @@ def main() -> None:
     )
     confidence.to_csv(output / "error_confidence_bands.csv", index=False)
 
-    metrics = load_metrics(final_dir / "metrics_test.json")
-    baseline_metrics_path = run / "01_baseline" / "metrics_test.json"
-    baseline_metrics = load_metrics(baseline_metrics_path) if baseline_metrics_path.is_file() else {}
+    metrics = load_metrics(model_dir / "metrics_test.json")
 
     report_lines = [
         "# Analisis Kesalahan Pasangan Kelas EdgeNeXt",
@@ -101,11 +95,9 @@ def main() -> None:
         "",
         "## Ringkasan hasil nyata",
         "",
-        f"- Baseline accuracy: `{baseline_metrics.get('accuracy', 'tidak tersedia')}`",
-        f"- Final accuracy: `{metrics.get('accuracy', 'tidak tersedia')}`",
-        f"- Baseline macro F1: `{baseline_metrics.get('macro_f1', 'tidak tersedia')}`",
-        f"- Final macro F1: `{metrics.get('macro_f1', 'tidak tersedia')}`",
-        f"- Total kesalahan final: `{len(wrong)}` dari `{len(predictions)}` gambar",
+        f"- Accuracy: `{metrics.get('accuracy', 'tidak tersedia')}`",
+        f"- Macro F1: `{metrics.get('macro_f1', 'tidak tersedia')}`",
+        f"- Total kesalahan: `{len(wrong)}` dari `{len(predictions)}` gambar",
         "",
         "## Pasangan kelas yang tertukar",
         "",

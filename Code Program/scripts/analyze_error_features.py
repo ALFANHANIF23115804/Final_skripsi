@@ -38,11 +38,9 @@ def resolve_predictions_path(explicit: Path | None) -> Path:
             raise FileNotFoundError(f"File prediksi tidak ditemukan: {explicit}")
         return explicit.resolve()
     candidates = [
-        ROOT / "hasil_edgenext" / "current" / "03_final" / "predictions_test.csv",
         ROOT / "hasil_edgenext" / "current" / "01_baseline" / "predictions_test.csv",
         ROOT / "results" / "per_class_evaluation" / "predictions.csv",
         *sorted((ROOT / "results").glob("per_class_evaluation*/predictions.csv"), reverse=True),
-        *sorted((ROOT / "hasil_edgenext").glob("*/03_final/predictions_test.csv"), reverse=True),
         *sorted((ROOT / "hasil_edgenext").glob("*/01_baseline/predictions_test.csv"), reverse=True),
     ]
     for path in candidates:

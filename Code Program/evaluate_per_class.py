@@ -103,25 +103,16 @@ def resolve_data_dir(project_root: Path) -> Path:
 
 
 def find_default_checkpoint(project_root: Path) -> Path:
-    """Cari checkpoint terbaru: prioritas current/03_final -> current/01_baseline -> timestamped."""
+    """Cari checkpoint baseline terbaru: prioritas current/01_baseline -> timestamped."""
     hasil_dir = project_root / "hasil_edgenext"
-    priority_candidates = [
-        hasil_dir / "current" / "03_final" / "best_model.pt",
-        hasil_dir / "current" / "01_baseline" / "best_model.pt",
-        *sorted(hasil_dir.glob("current/02_tuning/trial_*/best_model.pt"), reverse=True),
-    ]
-    for cand in priority_candidates:
-        if cand.is_file():
-            return cand.resolve()
+    current_ckpt = hasil_dir / "current" / "01_baseline" / "best_model.pt"
+    if current_ckpt.is_file():
+        return current_ckpt.resolve()
 
-    legacy_candidates = [
-        *hasil_dir.glob("*/03_final/best_model.pt"),
-        *hasil_dir.glob("*/01_baseline/best_model.pt"),
-    ]
-    legacy_candidates = [p for p in legacy_candidates if p.is_file()]
+    legacy_candidates = [p for p in hasil_dir.glob("*/01_baseline/best_model.pt") if p.is_file()]
     if not legacy_candidates:
         raise FileNotFoundError(
-            "Checkpoint tidak ditemukan di hasil_edgenext/current atau hasil_edgenext/*. "
+            "Checkpoint baseline tidak ditemukan di hasil_edgenext/current/01_baseline/best_model.pt. "
             "Jalankan notebook training terlebih dahulu atau gunakan --checkpoint."
         )
     return max(legacy_candidates, key=lambda p: p.stat().st_mtime).resolve()
@@ -139,7 +130,6 @@ def _auto_review_threshold(checkpoint_path: Path, fallback: float = 0.90) -> tup
     """Ambil review_threshold terkalibrasi VALIDATION dari metrics_test.json sibling checkpoint."""
     candidates = [
         checkpoint_path.parent / "metrics_test.json",
-        checkpoint_path.parent.parent / "03_final" / "metrics_test.json",
         checkpoint_path.parent.parent / "01_baseline" / "metrics_test.json",
     ]
     for path in candidates:
@@ -1092,40 +1082,6 @@ def save_gradcam_mask_overlap(
     return frame
 
 
-def save_experiment_plan(output_dir: Path, class_names: list[str], baseline: dict[str, Any], per_class: pd.DataFrame) -> None:
-    baseline_row: dict[str, Any] = {
-        "experiment": "baseline_existing_checkpoint",
-        "change": "none",
-        "status": "completed",
-        "macro_f1": baseline["macro_f1"],
-        "balanced_accuracy": baseline["balanced_accuracy"],
-    }
-    for _, row in per_class.iterrows():
-        baseline_row[f"recall_{row['class']}"] = row["recall_sensitivity"]
-    rows = [baseline_row]
-    variants = [
-        ("class_weight", "CrossEntropyLoss(class weights only)"),
-        ("focal_loss", "Focal loss only"),
-        ("data_augmentation", "Augmentation policy only"),
-        ("minority_oversampling", "WeightedRandomSampler only"),
-        ("clahe_contrast", "CLAHE/contrast preprocessing only"),
-        ("image_size", "Image size only, e.g. 256 or 288"),
-    ]
-    for experiment, change in variants:
-        row = {"experiment": experiment, "change": change, "status": "not_run"}
-        row.update({"macro_f1": "", "balanced_accuracy": ""})
-        row.update({f"recall_{class_name}": "" for class_name in class_names})
-        rows.append(row)
-    pd.DataFrame(rows).to_csv(output_dir / "experiment_comparison.csv", index=False)
-    (output_dir / "experiment_plan.md").write_text(
-        """# Eksperimen lanjutan yang disiapkan
-
-Setiap eksperimen harus dijalankan terpisah dengan split train/validation bebas-leakage dan checkpoint sendiri. Test set hanya dipakai sekali pada evaluasi akhir masing-masing eksperimen; jangan memilih konfigurasi berdasarkan test set. Kolom `not_run` sengaja dibiarkan kosong agar tidak ada angka fiktif. Metrik utama: macro F1-score dan balanced accuracy; recall per kelas tetap dilaporkan.
-""",
-        encoding="utf-8",
-    )
-
-
 def write_readme(
     output_dir: Path,
     image_dir: Path,
@@ -1415,7 +1371,6 @@ def main() -> None:
             image_dir / "gradcam",
             correct_samples=args.gradcam_correct_samples,
         )
-    save_experiment_plan(output_dir, class_names, overall, per_class)
     write_readme(
         output_dir,
         image_dir,

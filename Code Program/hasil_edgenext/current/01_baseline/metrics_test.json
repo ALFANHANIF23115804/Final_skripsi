@@ -1,0 +1,33 @@
+{
+  "accuracy": 0.969,
+  "evaluated_classes": [
+    "glioma",
+    "meningioma",
+    "no_tumor",
+    "pituitary"
+  ],
+  "test_count": 1000,
+  "precision_macro": 0.9696564748890331,
+  "recall_macro": 0.9734370336060935,
+  "macro_f1": 0.971419964702279,
+  "inference_seconds": 21.19720920000691,
+  "inference_ms_per_image": 21.19720920000691,
+  "tta": true,
+  "roc_auc_ovr_by_class": {
+    "glioma": 0.9972504274767262,
+    "meningioma": 0.9958655892712512,
+    "no_tumor": 1.0,
+    "pituitary": 0.9988952380952381
+  },
+  "roc_auc_ovr_macro": 0.9980028137108039,
+  "review_threshold": 0.7660770416259766,
+  "review_threshold_source": "validation_quantile_0.02",
+  "review_flagged_count": 25,
+  "review_flagged_rate": 0.025,
+  "errors_total": 31,
+  "errors_caught_by_review": 11,
+  "accuracy_not_flagged": 0.9794871794871794,
+  "unique_test_count": 995,
+  "accuracy_dedup": 0.9698492462311558,
+  "macro_f1_dedup": 0.972143067245919
+}

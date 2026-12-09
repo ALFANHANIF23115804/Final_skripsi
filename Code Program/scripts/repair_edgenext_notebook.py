@@ -43,7 +43,12 @@ def main() -> None:
     if missing:
         raise RuntimeError(f"Notebook belum lengkap! Marker hilang: {missing}")
 
-    print(f"OK: {len(code_cells)} cell kode valid dan seluruh guard anti-leakage & versioning gambar aktif di {NOTEBOOK}")
+    forbidden_markers = ["tuning_space", "MAX_TUNING_TRIALS", "TUNING_DIR", "TUNING_EPOCHS"]
+    leftover = [m for m in forbidden_markers if m in full_source]
+    if leftover:
+        raise RuntimeError(f"Masih ada sisa kode tuning di notebook: {leftover}")
+
+    print(f"OK: {len(code_cells)} cell kode valid (tanpa tuning) dan seluruh guard anti-leakage & versioning gambar aktif di {NOTEBOOK}")
 
 
 if __name__ == "__main__":

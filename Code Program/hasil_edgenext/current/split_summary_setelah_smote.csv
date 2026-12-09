@@ -1,0 +1,5 @@
+label,train_asli,train_sintetis,train_total,validation,test
+glioma,772,58,830,194,254
+meningioma,792,38,830,200,306
+no_tumor,830,0,830,204,140
+pituitary,783,47,830,203,300

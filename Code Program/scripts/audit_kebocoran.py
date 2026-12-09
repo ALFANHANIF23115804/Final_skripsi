@@ -185,19 +185,18 @@ def main() -> None:
 
     # 4. Verifikasi prediksi run aktif terhadap skor kemiripan (jika tersedia)
     if active_run is not None:
-        for stage in ("01_baseline", "03_final"):
-            pred_file = active_run / stage / "predictions_test.csv"
-            if pred_file.is_file():
-                pr = pd.read_csv(pred_file)
-                pr["test_file"] = pr["image_path"].map(lambda x: Path(x).name)
-                m = pr.merge(pairs[["test_file", "kemiripan"]], on="test_file")
-                m["tinggi"] = m["kemiripan"] >= 0.90
-                m_corr = m["correct"].astype(bool)
-                add(
-                    f"{active_run.name}/{stage}: salah pada test mirip (>=0.90) / tidak",
-                    f"{int((~m_corr[m.tinggi]).sum())}/{int(m.tinggi.sum())} vs {int((~m_corr[~m.tinggi]).sum())}/{int((~m.tinggi).sum())}",
-                    "info",
-                )
+        pred_file = active_run / "01_baseline" / "predictions_test.csv"
+        if pred_file.is_file():
+            pr = pd.read_csv(pred_file)
+            pr["test_file"] = pr["image_path"].map(lambda x: Path(x).name)
+            m = pr.merge(pairs[["test_file", "kemiripan"]], on="test_file")
+            m["tinggi"] = m["kemiripan"] >= 0.90
+            m_corr = m["correct"].astype(bool)
+            add(
+                f"{active_run.name}/01_baseline: salah pada test mirip (>=0.90) / tidak",
+                f"{int((~m_corr[m.tinggi]).sum())}/{int(m.tinggi.sum())} vs {int((~m_corr[~m.tinggi]).sum())}/{int((~m.tinggi).sum())}",
+                "info",
+            )
 
     result_df = pd.DataFrame(checks)
     result_df.to_csv(out_dir / "audit_kebocoran.csv", index=False)

@@ -1,0 +1,2 @@
+model,epochs_run,best_epoch,best_val_macro_f1,train_macro_f1_at_best,train_val_f1_gap_at_best,last_train_macro_f1,last_val_macro_f1,last_train_val_f1_gap
+edgenext,27,19,0.9798080028315721,0.9984943374898347,0.018686334658262638,0.9990963852142491,0.9684002690026786,0.030696116211570534

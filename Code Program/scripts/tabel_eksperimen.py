@@ -1,12 +1,4 @@
-"""Tabel eksperimen otomatis: nama run, SMOTE, seed, checkpoint, folder output, hasil test.
-
-Mendukung folder run ``hasil_edgenext/current`` maupun run timestamped, dan otomatis
-membersihkan komputasi lama di ``results/experiment_table`` saat dijalankan ulang.
-
-Jalankan (dari folder Code Program):
-  python scripts/tabel_eksperimen.py
-Output: results/experiment_table/tabel_eksperimen.{csv,md}
-"""
+"""Tabel eksperimen otomatis: nama run, SMOTE, seed, checkpoint, folder output, hasil test (tanpa tuning)."""
 
 from __future__ import annotations
 
@@ -45,7 +37,10 @@ def read_json(p: Path) -> dict:
 
 
 def seed_of(run: Path) -> str:
-    for f in (run / "01_baseline/config.json", run / "04_comparison/experiment_config.json"):
+    for f in (
+        run / "01_baseline/config.json",
+        run / "02_analysis/experiment_config.json",
+    ):
         s = read_json(f).get("random_seed")
         if s is not None:
             return str(s)
@@ -68,25 +63,6 @@ def tta_label(folder: Path) -> str:
     if isinstance(val, bool):
         return "Ya" if val else "Tidak"
     return "sesuai config run"
-
-
-def best_tuned_checkpoint(run: Path) -> Path | None:
-    final_ck = run / "03_final" / "best_model.pt"
-    if final_ck.is_file():
-        return final_ck
-    tuning_csv = run / "02_tuning" / "tuning_results.csv"
-    if tuning_csv.is_file():
-        try:
-            tdf = pd.read_csv(tuning_csv)
-            if not tdf.empty and "trial" in tdf.columns:
-                trial_id = int(tdf.iloc[0]["trial"])
-                cand = run / "02_tuning" / f"trial_{trial_id}" / "best_model.pt"
-                if cand.is_file():
-                    return cand
-        except Exception:
-            pass
-    trials = sorted((run / "02_tuning").glob("trial_*/best_model.pt"))
-    return trials[0] if trials else None
 
 
 def main() -> None:
@@ -133,47 +109,39 @@ def main() -> None:
             continue
         ck = base / "best_model.pt"
         ck_s = rel(ck) if ck.exists() else "tidak ada"
-        tuned_ck = best_tuned_checkpoint(run)
-        tuned_ck_s = rel(tuned_ck) if tuned_ck is not None else "(tidak ada checkpoint tuning)"
-        for tahap, folder in [("baseline", base), ("final (setelah tuning)", run / "03_final")]:
-            m = metrics(folder / "predictions_test.csv")
-            if m:
-                rows.append(
-                    dict(
-                        run=run.name,
-                        SMOTE=smote,
-                        seed=seed_of(run),
-                        checkpoint=ck_s if tahap == "baseline" else tuned_ck_s,
-                        folder_training=rel(run),
-                        tahap=tahap,
-                        TTA=tta_label(folder),
-                        akurasi=f"{m[0]:.4f}",
-                        macro_F1=f"{m[1]:.4f}",
-                        gambar_salah=m[2],
-                        folder_evaluasi="-",
-                        catatan="",
-                    )
+        m = metrics(base / "predictions_test.csv")
+        if m:
+            rows.append(
+                dict(
+                    run=run.name,
+                    SMOTE=smote,
+                    seed=seed_of(run),
+                    checkpoint=ck_s,
+                    folder_training=rel(run),
+                    tahap="edgenext",
+                    TTA=tta_label(base),
+                    akurasi=f"{m[0]:.4f}",
+                    macro_F1=f"{m[1]:.4f}",
+                    gambar_salah=m[2],
+                    folder_evaluasi="-",
+                    catatan="",
                 )
-        run_checkpoints = {ck.resolve(): ck_s}
-        if tuned_ck is not None:
-            run_checkpoints[tuned_ck.resolve()] = tuned_ck_s
-        for tck in (run / "02_tuning").glob("trial_*/best_model.pt"):
-            run_checkpoints[tck.resolve()] = rel(tck)
+            )
         for d, ckpt, tta in eval_dirs:
-            if ckpt in run_checkpoints:
-                m = metrics(d / "predictions.csv")
+            if ckpt == ck.resolve():
+                m_eval = metrics(d / "predictions.csv")
                 rows.append(
                     dict(
                         run=run.name,
                         SMOTE=smote,
                         seed=seed_of(run),
-                        checkpoint=run_checkpoints[ckpt],
+                        checkpoint=ck_s,
                         folder_training=rel(run),
                         tahap="evaluasi per kelas",
                         TTA="Ya" if tta else "Tidak",
-                        akurasi=f"{m[0]:.4f}" if m else "-",
-                        macro_F1=f"{m[1]:.4f}" if m else "-",
-                        gambar_salah=m[2] if m else "-",
+                        akurasi=f"{m_eval[0]:.4f}" if m_eval else "-",
+                        macro_F1=f"{m_eval[1]:.4f}" if m_eval else "-",
+                        gambar_salah=m_eval[2] if m_eval else "-",
                         folder_evaluasi=rel(d),
                         catatan="",
                     )
