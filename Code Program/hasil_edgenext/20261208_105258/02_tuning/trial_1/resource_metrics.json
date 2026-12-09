@@ -1,0 +1,10 @@
+{
+  "training_seconds": 1952.9074186999933,
+  "process_ram_before_mb": 181.15,
+  "process_ram_after_mb": 133.24,
+  "peak_gpu_memory_mb": 376.82,
+  "total_parameters": 1158892,
+  "trainable_parameters": 1158892,
+  "model_file_mb": 4.4763,
+  "best_validation_macro_f1": 0.987692761590133
+}

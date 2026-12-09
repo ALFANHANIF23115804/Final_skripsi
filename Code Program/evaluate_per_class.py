@@ -179,6 +179,35 @@ def find_manifest(project_root: Path, data_dir: Path) -> Path | None:
     return None
 
 
+NEAR_DUP_THRESHOLD = 0.98  # harus sama dengan notebook
+
+
+def _thumb_vector(path: str, size: int = 32) -> np.ndarray:
+    with Image.open(path) as image:
+        arr = np.asarray(image.convert("L").resize((size, size), Image.BILINEAR), dtype=np.float32).ravel()
+    arr = arr - arr.mean()
+    return arr / (np.linalg.norm(arr) + 1e-6)
+
+
+def flag_near_duplicate_test(train_df: pd.DataFrame, test_df: pd.DataFrame, threshold: float = NEAR_DUP_THRESHOLD) -> pd.DataFrame:
+    """Tandai gambar test yang hampir identik (korelasi thumbnail >= threshold) dengan gambar train.
+
+    Dataset tidak punya patient_id, jadi kemiripan visual dipakai sebagai proxy kebocoran
+    antar-irisan/pasien yang sama. Hash SHA-256 tidak menangkap gambar yang disimpan ulang.
+    """
+    train_vec = np.stack([_thumb_vector(path) for path in train_df["image_path"]])
+    test_vec = np.stack([_thumb_vector(path) for path in test_df["image_path"]])
+    sim = test_vec @ train_vec.T
+    return pd.DataFrame(
+        {
+            "image_path": test_df["image_path"].values,
+            "true_label": test_df["true_label"].values,
+            "max_train_similarity": sim.max(axis=1),
+            "near_duplicate_in_train": sim.max(axis=1) >= threshold,
+        }
+    )
+
+
 def audit_data_leakage(
     project_root: Path, data_dir: Path, train_df: pd.DataFrame, test_df: pd.DataFrame
 ) -> pd.DataFrame:
@@ -1253,6 +1282,17 @@ def main() -> None:
     if effective_overlap > 0:
         print("WARNING: overlap tetap ada pada training efektif; hasil perlu ditafsirkan hati-hati.")
 
+    near_dup = flag_near_duplicate_test(train_df, test_df)
+    near_dup.to_csv(output_dir / "near_duplicate_test_flags.csv", index=False)
+    near_summary = (
+        near_dup.groupby("true_label")["near_duplicate_in_train"].agg(leaked="sum", total="count").assign(
+            leaked_fraction=lambda d: d["leaked"] / d["total"]
+        )
+    )
+    near_summary.to_csv(output_dir / "near_duplicate_per_class.csv")
+    print(f"\nNear-duplicate test->train (korelasi >= {NEAR_DUP_THRESHOLD}) per kelas:")
+    print(near_summary.to_string(float_format=lambda value: f"{value:.3f}"))
+
     image_size = int(config.get("image_size", 224))
     transform = make_eval_transform(image_size)
     dataset = BrainTumorTestDataset(test_df, transform, image_size)
@@ -1272,6 +1312,17 @@ def main() -> None:
     save_curve_plots(y_true, y_prob, class_names, output_dir)
     predictions = make_prediction_frame(paths, y_true, y_pred, y_prob, class_names)
     predictions["needs_review"] = predictions["confidence"] < args.review_threshold
+    leaked_paths = set(near_dup.loc[near_dup["near_duplicate_in_train"], "image_path"])
+    predictions["near_duplicate_in_train"] = predictions["image_path"].isin(leaked_paths)
+    clean_mask = ~predictions["near_duplicate_in_train"].to_numpy()
+    clean_per_class, _, clean_overall, _ = calculate_metrics(
+        y_true[clean_mask], y_pred[clean_mask], y_prob[clean_mask], class_names
+    )
+    clean_per_class.to_csv(output_dir / "per_class_metrics_clean_test.csv", index=False)
+    save_json({**clean_overall, "clean_test_count": int(clean_mask.sum())}, output_dir / "summary_metrics_clean_test.json")
+    print(f"\nPer-class metrics pada TEST BERSIH (tanpa near-duplicate train; n={int(clean_mask.sum())}):")
+    print(clean_per_class.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+    print(f"  accuracy_clean: {clean_overall['accuracy']:.6f} | macro_f1_clean: {clean_overall['macro_f1']:.6f}")
     predictions.to_csv(output_dir / "predictions.csv", index=False)
     wrong, pairs, low_confidence = save_error_analysis(predictions, output_dir)
     flagged = predictions["needs_review"]

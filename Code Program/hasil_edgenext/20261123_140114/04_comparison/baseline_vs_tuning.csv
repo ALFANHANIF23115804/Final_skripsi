@@ -1,0 +1,15 @@
+Metrik,EdgeNeXt baseline,EdgeNeXt setelah tuning
+Accuracy,0.99,0.987
+Precision macro,0.9914474619870023,0.9872776054116918
+Recall rata-rata,0.9911446914723895,0.9883428542020483
+Macro F1-score,0.9912894762341617,0.9877699969855892
+ROC-AUC OVR macro,0.9987216423255849,0.9978592436602703
+Waktu fit model utama (detik),3871.9536616000114,4483.846804000088
+Waktu trial tuning total (detik),0.0,4483.846804000088
+Total waktu training termasuk tuning (detik),3871.9536616000114,8967.693608000176
+Waktu evaluasi end-to-end (detik),42.53213559999131,43.92645430006087
+Waktu inferensi per gambar (ms),42.53213559999131,43.92645430006087
+GPU memory puncak (MB),367.92,376.82
+RAM proses setelah fit (MB),127.03,133.75
+Jumlah parameter,1158892.0,1158892.0
+Ukuran model (MB),4.4763,4.4763
