@@ -1,0 +1,4 @@
+confidence_band,errors
+low_<0.70,5
+medium_0.70-0.90,8
+high_>0.90,18

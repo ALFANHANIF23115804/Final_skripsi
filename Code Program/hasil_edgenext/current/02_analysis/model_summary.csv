@@ -5,10 +5,10 @@ Recall rata-rata,0.9734370336060935
 Macro F1-score,0.971419964702279
 ROC-AUC OVR macro,0.9980028137108039
 Best validation macro F1,0.9798080028315721
-Waktu training (detik),2607.4542459000368
-Waktu evaluasi test (detik),21.19720920000691
-Waktu inferensi per gambar (ms),21.19720920000691
+Waktu training (detik),2279.560084500001
+Waktu evaluasi test (detik),27.179846499988344
+Waktu inferensi per gambar (ms),27.179846499988344
 GPU memory puncak (MB),367.92
-RAM proses setelah fit (MB),157.53
+RAM proses setelah fit (MB),225.92
 Jumlah parameter,1158892.0
 Ukuran model (MB),4.4763

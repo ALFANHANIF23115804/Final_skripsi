@@ -1,13 +1,10 @@
 {
-  "run_id": "run_002_20261209_195438",
+  "run_id": "run_003_20261217_142716",
   "project_root": "E:\\CNN(Tumor otak)\\Code Program",
   "data_dir": "E:\\CNN(Tumor otak)\\Code Program\\brisc2025-v6\\brisc2025\\classification_task",
-  "external_mendeley_root": "E:\\CNN(Tumor otak)\\Code Program\\external_datasets\\mendeley_82mtzd8x72_v1",
-  "external_mendeley_raw": "E:\\CNN(Tumor otak)\\Code Program\\external_datasets\\mendeley_82mtzd8x72_v1\\raw",
-  "external_audit_script": "E:\\CNN(Tumor otak)\\Code Program\\scripts\\prepare_mendeley_external.py",
   "output_root": "E:\\CNN(Tumor otak)\\Code Program\\hasil_edgenext",
   "run_root_compute": "E:\\CNN(Tumor otak)\\Code Program\\hasil_edgenext\\current",
-  "image_run_dir": "E:\\CNN(Tumor otak)\\Code Program\\hasil_edgenext\\gambar\\folder_2",
+  "image_run_dir": "E:\\CNN(Tumor otak)\\Code Program\\hasil_edgenext\\gambar\\folder_3",
   "class_names": [
     "glioma",
     "meningioma",
@@ -16,6 +13,7 @@
   ],
   "random_seed": 42,
   "device": "cuda",
+  "use_smote": true,
   "near_dup_threshold": 0.95,
   "descriptor_grid": 48,
   "check_hflip_leakage": true,
@@ -60,5 +58,5 @@
     "random_seed": 42
   },
   "data_quality_report": "E:\\CNN(Tumor otak)\\Code Program\\hasil_edgenext\\current\\data_quality_report.csv",
-  "limitation": "Dataset BRISC2025 tidak menyediakan patient_id eksplisit pada manifest. Mitigasi data leakage dilakukan dengan deduplikasi exact SHA-256, penghapusan near-duplicate dan klaster transitif terhadap test pada citra otak ter-preprocess 48x48 (normal + horizontal flip, ambang >= 0.95), serta StratifiedGroupKFold untuk train/validation. Dataset eksternal Mendeley tetap diblokir untuk evaluasi strict sampai metadata T1 dan patient_id diverifikasi."
+  "limitation": "Evaluasi dilakukan pada dataset internal BRISC2025 (1.000 gambar test resmi). Karena manifest BRISC2025 tidak menyediakan patient_id eksplisit, mitigasi data leakage dilakukan dengan deduplikasi exact SHA-256, penghapusan near-duplicate dan klaster transitif terhadap test pada citra otak ter-preprocess 48x48 (normal + horizontal flip, ambang >= 0.95), serta StratifiedGroupKFold untuk train/validation."
 }

@@ -1,0 +1,63 @@
+Sumber prediksi: E:\CNN(Tumor otak)\Code Program\hasil_edgenext\current\01_baseline\predictions_test.csv
+Gambar tumor dianalisis: 860 (skip tanpa mask: 0)
+Benar: 829  Salah: 31
+
+fitur                       median_benar  median_salah   p (MWU)
+head_area_frac                     0.561         0.581     0.618
+tumor_area_px                   2888.000      2744.000     0.705
+tumor_area_frac_head               0.022         0.024     0.143
+tumor_cx_rel                       0.504         0.530     0.247
+tumor_cy_rel                       0.414         0.429     0.948
+tumor_dist_center                  0.337         0.316     0.944
+tumor_bbox_fill                    0.678         0.704     0.429
+tumor_n_components                 1.000         1.000     0.950
+tumor_irregularity                 1.115         1.031     0.434
+tumor_mean                       102.331       120.072     0.000
+tumor_std                         21.396        24.767     0.005
+tumor_ring_contrast               46.515        47.962     0.142
+tumor_cnr                          2.124         2.243     0.155
+global_contrast_std               34.682        40.446     0.000
+mean_intensity_head               73.071        83.569     0.001
+sharpness_lapvar                 107.223       139.981     0.009
+bg_noise_std                       2.217         2.529     0.298
+snr_head_over_bg                  33.060        36.852     0.513
+pad_black_rows_frac                0.080         0.053     0.229
+
+Per kelas (semua gambar tumor): median area_frac, cx, cy, ring_contrast
+glioma      n=254 area=0.0290 cx=0.48 cy=0.38 contrast=14.8
+meningioma  n=306 area=0.0405 cx=0.50 cy=0.41 contrast=60.3
+pituitary   n=300 area=0.0113 cx=0.51 cy=0.49 contrast=52.0
+
+Kesalahan: persentil fitur terhadap SEMUA gambar kelas aslinya (0=terkecil,100=terbesar)
+file                                        asli->pred               tumor_area_ tumor_cx_re tumor_cy_re tumor_ring_ sharpness_l global_cont
+sc2025_test_00234_gl_sa_t1                  glio->meni                        31          62          70          79          35          80
+sc2025_test_00418_me_co_t1                  meni->glio                        45          68          16          67          99          68
+sc2025_test_00383_me_ax_t1                  meni->pitu                        12          24          89           8          65           8
+sc2025_test_00281_me_ax_t1                  meni->glio                        58          37          87          14          81           5
+sc2025_test_00339_me_ax_t1                  meni->glio                        93          38          88          15          33          56
+sc2025_test_00543_me_sa_t1                  meni->glio                        81          36          45          23          40          71
+sc2025_test_00030_gl_ax_t1                  glio->meni                        37          66           7          89           2          99
+sc2025_test_00092_gl_co_t1                  glio->meni                        37          66           7          89           2          99
+sc2025_test_00269_me_ax_t1                  meni->pitu                        89          47          81          59          89          77
+sc2025_test_00320_me_ax_t1                  meni->glio                        54          52          30          23          99          91
+sc2025_test_00235_gl_sa_t1                  glio->meni                        19          92          24           9          24          80
+sc2025_test_00261_me_ax_t1                  meni->no_t                        71          97          55          71          80          97
+sc2025_test_00289_me_ax_t1                  meni->glio                        60          16          41           7          61          83
+sc2025_test_00722_pi_ax_t1                  pitu->meni                        88          57          41          69          73          93
+sc2025_test_00890_pi_co_t1                  pitu->glio                        10          68          44           5          80          57
+sc2025_test_00528_me_sa_t1                  meni->glio                        37          65          27          23          49          32
+sc2025_test_00295_me_ax_t1                  meni->no_t                        92          90          54          84          92          90
+sc2025_test_00294_me_ax_t1                  meni->no_t                        48          57          69          98          79          95
+sc2025_test_00024_gl_ax_t1                  glio->meni                        72          19          75          74          94          31
+sc2025_test_00255_me_ax_t1                  meni->glio                        74          93          85          18          77          69
+sc2025_test_00399_me_co_t1                  meni->glio                        91          11          63          53          88          91
+sc2025_test_00225_gl_sa_t1                  glio->meni                         6          28          63          80          21          74
+sc2025_test_00394_me_co_t1                  meni->glio                        61          92          66          29          78          42
+sc2025_test_00455_me_co_t1                  meni->pitu                        18          59          82          62          54          56
+sc2025_test_00403_me_co_t1                  meni->glio                        25          47          42          75          68          86
+sc2025_test_00533_me_sa_t1                  meni->glio                        18          95          22          15          26          27
+sc2025_test_00974_pi_sa_t1                  pitu->meni                        62          80          46          36          11          80
+sc2025_test_00826_pi_co_t1                  pitu->meni                        76          60          40          97          87         100
+sc2025_test_00367_me_ax_t1                  meni->pitu                        13          50          44          72          26           3
+sc2025_test_00365_me_ax_t1                  meni->pitu                         7          52          48          92          53          39
+sc2025_test_00229_gl_sa_t1                  glio->meni                        14          77          57          95          45          30

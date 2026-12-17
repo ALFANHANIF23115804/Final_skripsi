@@ -43,12 +43,23 @@ def main() -> None:
     if missing:
         raise RuntimeError(f"Notebook belum lengkap! Marker hilang: {missing}")
 
-    forbidden_markers = ["tuning_space", "MAX_TUNING_TRIALS", "TUNING_DIR", "TUNING_EPOCHS"]
+    forbidden_markers = [
+        "tuning_space",
+        "MAX_TUNING_TRIALS",
+        "TUNING_DIR",
+        "TUNING_EPOCHS",
+        "EXTERNAL_MENDELEY",
+        "prepare_mendeley_external",
+        "03_external_mendeley_audit",
+    ]
     leftover = [m for m in forbidden_markers if m in full_source]
     if leftover:
-        raise RuntimeError(f"Masih ada sisa kode tuning di notebook: {leftover}")
+        raise RuntimeError(f"Masih ada sisa kode tuning/eksternal di notebook: {leftover}")
 
-    print(f"OK: {len(code_cells)} cell kode valid (tanpa tuning) dan seluruh guard anti-leakage & versioning gambar aktif di {NOTEBOOK}")
+    if "USE_SMOTE = True" not in full_source:
+        raise RuntimeError("USE_SMOTE harus aktif (True) pada Cell 2 notebook!")
+
+    print(f"OK: {len(code_cells)} cell kode valid (internal BRISC2025 + SMOTE, tanpa tuning/eksternal) di {NOTEBOOK}")
 
 
 if __name__ == "__main__":

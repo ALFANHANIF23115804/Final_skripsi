@@ -1,0 +1,7 @@
+true_label,predicted_label,count
+meningioma,glioma,12
+glioma,meningioma,7
+meningioma,pituitary,5
+meningioma,no_tumor,3
+pituitary,meningioma,3
+pituitary,glioma,1

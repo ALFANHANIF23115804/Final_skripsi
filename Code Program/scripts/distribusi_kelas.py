@@ -1,4 +1,4 @@
-"""Jumlah gambar per kelas penyakit untuk tiap dataset di project.
+"""Jumlah gambar per kelas penyakit untuk dataset internal BRISC2025.
 
 Perilaku re-run terkelola:
   - CSV lama dihapus otomatis saat dijalankan ulang.
@@ -27,6 +27,7 @@ SCRIPTS_DIR = ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import data_pipeline as dp  # noqa: E402
 import run_manager as rm  # noqa: E402
 
 OUT_BASE = ROOT / "results" / "class_distribution"
@@ -34,25 +35,13 @@ CLASSES = ["glioma", "meningioma", "pituitary", "no_tumor"]
 COLORS = {"glioma": "#2196F3", "meningioma": "#F44336", "pituitary": "#FF9800", "no_tumor": "#4CAF50"}
 EXT = {".jpg", ".jpeg", ".png"}
 
-MENDELEY = ROOT / "external_datasets/mendeley_82mtzd8x72_v1/raw/Brain Cancer MRI Dataset/Brain Cancer MRI Dataset"
-MENDELEY_FOLDERS = {
-    "glioma": "Glioma",
-    "meningioma": "Meningioma",
-    "pituitary": "Pituitary Macroadenoma",
-    "no_tumor": "Healthy",
-}
-
 DATASETS = {
-    "BRISC2025 (dipakai notebook)": (ROOT / "brisc2025-v6/brisc2025/classification_task", ["train", "test"]),
-    "Mendeley (dataset eksternal)": (MENDELEY, ["eksternal"]),
+    "BRISC2025 (internal)": (dp.resolve_data_dir(ROOT), ["train", "test"]),
 }
 
 
 def count(base: Path, split: str, cls: str) -> int:
-    if base == MENDELEY:
-        folder = base / MENDELEY_FOLDERS[cls]
-    else:
-        folder = base / split / cls
+    folder = base / split / cls
     return sum(1 for p in folder.iterdir() if p.suffix.lower() in EXT) if folder.is_dir() else 0
 
 
@@ -76,7 +65,7 @@ def main() -> None:
         out_compute / "distribusi_kelas.csv", encoding="utf-8"
     )
 
-    fig, axes = plt.subplots(1, len(tables), figsize=(6.2 * len(tables), 5.2), layout="constrained")
+    fig, axes = plt.subplots(1, len(tables), figsize=(6.8 * len(tables), 5.2), layout="constrained")
     if len(tables) == 1:
         axes = [axes]
     hatches = ["", "//", ".."]
@@ -111,7 +100,7 @@ def main() -> None:
             for i in range(len(splits))
         ]
         ax.legend(handles, splits, title="Split")
-    fig.suptitle("Distribusi jumlah gambar per kelas penyakit", fontsize=14, fontweight="bold")
+    fig.suptitle("Distribusi jumlah gambar per kelas penyakit (BRISC2025 internal)", fontsize=14, fontweight="bold")
     fig.savefig(out_images / "distribusi_kelas.png", dpi=150)
     plt.close(fig)
     print(f"\nKomputasi tersimpan di: {out_compute}")

@@ -1,0 +1,5 @@
+true_label,leaked,total,leaked_fraction
+glioma,0,254,0.0
+meningioma,0,306,0.0
+no_tumor,0,140,0.0
+pituitary,0,300,0.0

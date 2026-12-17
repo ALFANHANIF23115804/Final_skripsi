@@ -18,7 +18,7 @@ Ringkasnya, alur notebook adalah:
 12. membuat visualisasi prediksi dan Grad-CAM,
 13. menyimpan ringkasan eksperimen,
 14. melakukan audit overfitting,
-15. menyiapkan audit dataset eksternal Mendeley dan memeriksa ukuran tensor 224.
+15. menjalankan audit overfitting (gap training vs validation macro F1).
 
 ## Cell 1 - Import Library dan Pemeriksaan Environment
 
@@ -963,53 +963,7 @@ Fungsinya:
 
 Catatan penting: Grad-CAM adalah alat interpretasi, bukan bukti diagnosis. Heatmap menunjukkan pengaruh terhadap prediksi model, bukan lokasi tumor yang pasti secara medis.
 
-## Hasil Historis Sebelum Pipeline Baru
+## Catatan Dataset Internal BRISC2025 + SMOTE
 
-Run terbaru yang terbaca berada di:
-
-```text
-E:\CNN(Tumor otak)\Code Program\hasil_edgenext\20261003_195329
-```
-
-Hasil utama run tersebut:
-
-- accuracy baseline: 0.987,
-- accuracy setelah tuning: 0.992,
-- macro F1 baseline: 0.988728430559131,
-- macro F1 setelah tuning: 0.9930125573532963,
-- tuning meningkatkan macro F1 sekitar +0.0043,
-- tidak terlihat overfitting berat berdasarkan gap train-validation,
-- model tetap perlu diuji pada data eksternal karena test BRISC2025 belum menjamin generalisasi ke dataset/rumah sakit/scanner lain.
-
-Nilai di atas adalah baseline historis. Setelah crop-pad-normalisasi dan audit eksternal baru ditambahkan, notebook harus dijalankan ulang; jangan mencampurkan angka run lama dengan hasil pipeline baru.
-
-## Cell 20 - Audit Dataset Eksternal Mendeley dan Ukuran 224
-
-Cell 20 memakai script:
-
-`E:\CNN(Tumor otak)\Code Program\scripts\prepare_mendeley_external.py`
-
-Fungsinya adalah:
-
-1. membaca dataset Mendeley yang sudah diunduh dari `external_datasets\mendeley_82mtzd8x72_v1\raw`;
-2. memetakan `Healthy` menjadi `no_tumor` dan `Pituitary Macroadenoma` menjadi `pituitary`;
-3. menghitung pHash seluruh gambar eksternal dan membandingkannya dengan gambar klasifikasi BRISC;
-4. menyimpan overlap pHash, overlap SHA-256, jarak pHash terdekat, status augmentasi, dan status modality;
-5. membuat laporan per dataset dan per kelas;
-6. menguji satu sampel internal dan satu sampel eksternal melalui transform evaluasi;
-7. memastikan bentuk tensor tepat `3 x 224 x 224`.
-
-Cell ini tidak menyatakan gambar eksternal valid sebagai T1-kontras secara otomatis. Jika arsip tidak memiliki metadata T1 dan patient/group ID, jumlah `eligible_for_strict_eval` tetap nol dan evaluasi external strict diblokir. Ini mencegah skor external dibangun dari modality yang salah atau pembagian pasien yang bocor.
-
-### Fungsi `assert_preprocessed_size`
-
-Fungsi ini membuka satu gambar dari sebuah DataFrame, menjalankan transform evaluasi, lalu memeriksa bahwa bentuk tensor sama dengan `(3, IMAGE_SIZE, IMAGE_SIZE)`. Karena `IMAGE_SIZE = 224`, bentuk yang diterima adalah `3 x 224 x 224`. Jika tidak sama, fungsi melempar `AssertionError` sehingga perubahan preprocessing tidak diam-diam mengubah ukuran input model.
-
-### File hasil Cell 20
-
-Hasil audit disimpan di folder run:
-
-`E:\CNN(Tumor otak)\Code Program\hasil_edgenext\<RUN_ID>\05_external_mendeley_audit`
-
-File pentingnya adalah `mendeley_manifest.csv`, `report_per_dataset_per_class.csv`, `verified_metadata_template.csv`, dan `audit_summary.json`.
+Penelitian ini menggunakan dataset internal BRISC2025 (train/validation bebas-leakage + SMOTE pada data train asli, serta test resmi internal 1.000 gambar). Tahap tuning, perbandingan baseline vs tuning, dan dataset eksternal Mendeley telah dihapus.
 

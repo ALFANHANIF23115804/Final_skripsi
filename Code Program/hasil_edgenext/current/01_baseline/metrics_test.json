@@ -10,8 +10,8 @@
   "precision_macro": 0.9696564748890331,
   "recall_macro": 0.9734370336060935,
   "macro_f1": 0.971419964702279,
-  "inference_seconds": 21.19720920000691,
-  "inference_ms_per_image": 21.19720920000691,
+  "inference_seconds": 27.179846499988344,
+  "inference_ms_per_image": 27.179846499988344,
   "tta": true,
   "roc_auc_ovr_by_class": {
     "glioma": 0.9972504274767262,

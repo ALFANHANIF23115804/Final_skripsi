@@ -25,6 +25,7 @@ IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", "
 # Folder input sintetis/cache bukan gambar hasil visualisasi, sehingga ikut dibersihkan
 # bersama hasil komputasi saat re-run.
 COMPUTATION_ONLY_DIRNAMES = {"smote_train", "__pycache__", ".ipynb_checkpoints"}
+PROTECTED_DIRNAMES = {"brisc2025", "brisc2025-v6", "classification_task", "segmentation_task", "scripts", "notebooks", "Code Program"}
 
 
 @dataclass(frozen=True)
@@ -125,6 +126,8 @@ def prepare_managed_output(
         dipertahankan otomatis).
     """
     base = Path(base_dir).resolve()
+    if base.name in PROTECTED_DIRNAMES:
+        raise ValueError(f"Direktori terproteksi tidak boleh dibersihkan otomatis: {base}")
     base.mkdir(parents=True, exist_ok=True)
     archive_root = base / IMAGE_ARCHIVE_DIRNAME
 

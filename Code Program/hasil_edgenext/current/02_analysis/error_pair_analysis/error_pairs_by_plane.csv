@@ -1,0 +1,14 @@
+true_label,predicted_label,plane,errors
+meningioma,glioma,axial,5
+meningioma,glioma,coronal,4
+glioma,meningioma,sagittal,4
+meningioma,pituitary,axial,4
+meningioma,glioma,sagittal,3
+meningioma,no_tumor,axial,3
+glioma,meningioma,axial,2
+glioma,meningioma,coronal,1
+meningioma,pituitary,coronal,1
+pituitary,glioma,coronal,1
+pituitary,meningioma,axial,1
+pituitary,meningioma,coronal,1
+pituitary,meningioma,sagittal,1

@@ -261,13 +261,16 @@ def scan_split(
             if not (image_path.is_file() and image_path.suffix.lower() in IMAGE_EXTENSIONS):
                 continue
             resolved = image_path.resolve()
-            if verify_images:
-                try:
-                    with Image.open(resolved) as img:
+            try:
+                with Image.open(resolved) as img:
+                    img_w, img_h = img.size
+                    if verify_images:
                         img.verify()
-                except Exception as error:
+            except Exception as error:
+                if verify_images:
                     corrupt.append({"image_path": str(resolved), "split": split_name, "error": str(error)})
                     continue
+                raise
             records.append(
                 {
                     "image_path": str(resolved),
@@ -276,6 +279,8 @@ def scan_split(
                     "label_id": label_id,
                     "filename": resolved.name,
                     "plane": detect_plane(resolved.name),
+                    "width": int(img_w),
+                    "height": int(img_h),
                     "file_sha256": file_sha256(resolved),
                 }
             )
@@ -312,6 +317,8 @@ def build_leakage_free_splits(
     skip_visual_dedup: bool = False,
 ) -> SplitBundle:
     """Bangun pembagian train/validation/test yang terverifikasi bebas data leakage."""
+    if not (0.0 < float(val_size) < 1.0):
+        raise ValueError(f"val_size harus berada di antara 0 dan 1, bukan {val_size}")
     raw_train_df, corrupt_train = scan_split(
         data_dir, "train", class_names=class_names, verify_images=verify_images
     )
@@ -367,6 +374,7 @@ def build_leakage_free_splits(
         sim_tr_tr = vt @ vt.T
         if check_hflip:
             sim_tr_tr = np.maximum(sim_tr_tr, vt @ vtf.T)
+        sim_tr_tr = np.maximum(sim_tr_tr, sim_tr_tr.T)
         _, raw_groups = connected_components(
             csr_matrix(sim_tr_tr >= near_dup_threshold), directed=False
         )
@@ -389,6 +397,11 @@ def build_leakage_free_splits(
         )
 
         clean_train_df = clean_train_df[~cluster_leak_mask].reset_index(drop=True)
+        if clean_train_df.empty:
+            raise RuntimeError(
+                f"Seluruh data train tersaring pada near_dup_threshold={near_dup_threshold}. "
+                "Periksa dataset atau ambang kemiripan."
+            )
         clean_train_df["group_id"] = raw_groups[~cluster_leak_mask]
         vt = vt[~cluster_leak_mask]
         vtf = vtf[~cluster_leak_mask]

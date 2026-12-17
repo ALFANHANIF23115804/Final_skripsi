@@ -1093,6 +1093,8 @@ def write_readme(
     overall: dict[str, Any],
     pairs: pd.DataFrame,
     leakage: pd.DataFrame,
+    control_512_per_class: pd.DataFrame | None = None,
+    control_512_overall: dict[str, Any] | None = None,
 ) -> None:
     hardest = per_class.sort_values(["recall_sensitivity", "f1_score", "specificity"]).iloc[0]
     hardest_recall = per_class.sort_values("recall_sensitivity").iloc[0]
@@ -1181,6 +1183,32 @@ Berdasarkan gabungan recall, F1, dan specificity terendah, kelas paling sulit ad
         f"Patient/group columns pada manifest: `{leakage_note}`. Near-duplicate visual dicek menggunakan deskriptor "
         f"citra otak ter-preprocess {dp.DESCRIPTOR_GRID}x{dp.DESCRIPTOR_GRID} (normal + horizontal flip, ambang >= {NEAR_DUP_THRESHOLD}).\n"
     )
+    if control_512_per_class is not None and control_512_overall is not None:
+        c_lines = [
+            "| " + " | ".join(table_columns) + " |",
+            "| " + " | ".join("---" for _ in table_columns) + " |",
+        ]
+        for _, metric_row in control_512_per_class[table_columns].iterrows():
+            cells = []
+            for column in table_columns:
+                value = metric_row[column]
+                if column == "class":
+                    cells.append(str(value))
+                elif column == "support":
+                    cells.append(str(int(value)))
+                else:
+                    cells.append(f"{float(value):.4f}")
+            c_lines.append("| " + " | ".join(cells) + " |")
+        text += (
+            "\n## Uji kontrol resolusi seragam (subset test 512x512)\n\n"
+            f"Evaluasi pada subset test dengan resolusi seragam 512x512 (tanpa bias resolusi 216x369/369x369; "
+            f"n={int(control_512_overall.get('support_total', 0))}):\n\n"
+            + "\n".join(c_lines)
+            + f"\n\n- Accuracy (512x512): {control_512_overall['accuracy']:.4f}\n"
+            + f"- Macro F1 (512x512): {control_512_overall['macro_f1']:.4f}\n"
+            + f"- Balanced accuracy (512x512): {control_512_overall['balanced_accuracy']:.4f}\n"
+            + f"- MCC (512x512): {control_512_overall['matthews_correlation_coefficient']:.4f}\n"
+        )
     (output_dir / "README.md").write_text(text, encoding="utf-8")
 
 
@@ -1292,6 +1320,9 @@ def main() -> None:
     leaked_paths = set(near_dup.loc[near_dup["near_duplicate_in_train"], "image_path"])
     predictions["near_duplicate_in_train"] = predictions["image_path"].isin(leaked_paths)
     predictions["is_internal_test_duplicate"] = test_df["file_sha256"].duplicated(keep="first").to_numpy()
+    predictions["width"] = test_df["width"].to_numpy()
+    predictions["height"] = test_df["height"].to_numpy()
+    predictions["is_512x512"] = (predictions["width"] == 512) & (predictions["height"] == 512)
 
     clean_mask = (~predictions["near_duplicate_in_train"].to_numpy()) & (
         ~predictions["is_internal_test_duplicate"].to_numpy()
@@ -1315,6 +1346,30 @@ def main() -> None:
         print(f"  accuracy_clean: {clean_overall['accuracy']:.6f} | macro_f1_clean: {clean_overall['macro_f1']:.6f}")
     else:
         save_json({"clean_test_count": 0}, output_dir / "summary_metrics_clean_test.json")
+
+    # Uji kontrol resolusi seragam 512x512 (tanpa bias resolusi 216x369 / 369x369)
+    mask_512 = predictions["is_512x512"].to_numpy() & clean_mask
+    control_512_per_class: pd.DataFrame | None = None
+    control_512_overall: dict[str, Any] | None = None
+    if mask_512.any():
+        control_512_per_class, _, control_512_overall, _ = calculate_metrics(
+            y_true[mask_512], y_pred[mask_512], y_prob[mask_512], class_names
+        )
+        control_512_per_class.to_csv(output_dir / "per_class_metrics_512x512_control.csv", index=False)
+        save_json(
+            {
+                **control_512_overall,
+                "control_512x512_count": int(mask_512.sum()),
+                "control_512x512_total_before_dedup": int(predictions["is_512x512"].sum()),
+            },
+            output_dir / "summary_metrics_512x512_control.json",
+        )
+        print(f"\nUji kontrol RESOLUSI SERAGAM 512x512 (bersih, tanpa duplikat; n={int(mask_512.sum())}):")
+        print(control_512_per_class.to_string(index=False, float_format=lambda value: f"{value:.4f}"))
+        print(
+            f"  accuracy_512x512: {control_512_overall['accuracy']:.6f} | "
+            f"macro_f1_512x512: {control_512_overall['macro_f1']:.6f}"
+        )
 
     predictions.to_csv(output_dir / "predictions.csv", index=False)
     wrong, pairs, low_confidence = save_error_analysis(predictions, output_dir, image_dir)
@@ -1382,6 +1437,8 @@ def main() -> None:
         overall,
         pairs,
         leakage,
+        control_512_per_class=control_512_per_class,
+        control_512_overall=control_512_overall,
     )
 
     print("\nPer-class metrics:")

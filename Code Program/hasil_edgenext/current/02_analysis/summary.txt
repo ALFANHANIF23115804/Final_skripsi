@@ -12,4 +12,4 @@ HASIL EDGENEXT
 
 LOKASI OUTPUT
 - Komputasi aktif (otomatis bersih saat re-run): E:\CNN(Tumor otak)\Code Program\hasil_edgenext\current
-- Arsip gambar run ini (tidak dihapus saat re-run): E:\CNN(Tumor otak)\Code Program\hasil_edgenext\gambar\folder_2
+- Arsip gambar run ini (tidak dihapus saat re-run): E:\CNN(Tumor otak)\Code Program\hasil_edgenext\gambar\folder_3

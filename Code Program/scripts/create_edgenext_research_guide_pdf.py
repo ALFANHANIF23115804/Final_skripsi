@@ -49,7 +49,7 @@ PREVIOUS_GRADCAM = _find_latest_gradcam()
 TMP_ROOT = PROJECT_ROOT / "tmp" / "pdfs" / "edgenext_guide"
 SCREENSHOT_DIR = TMP_ROOT / "cell_screenshots"
 OUTPUT_DIR = PROJECT_ROOT / "output" / "pdf"
-OUTPUT_PDF = OUTPUT_DIR / "panduan_alur_penelitian_edgenext_cell_1-18.pdf"
+OUTPUT_PDF = OUTPUT_DIR / "panduan_alur_penelitian_edgenext_cell_1-17.pdf"
 
 
 CELL_INFO = {
@@ -172,13 +172,6 @@ CELL_INFO = {
         "output": "overfitting_audit.csv dan kesimpulan gap training-validation.",
         "note": "Perbedaan training-validation perlu dibaca bersama metrik test internal.",
     },
-    18: {
-        "title": "Audit dataset eksternal Mendeley dan verifikasi ukuran 224",
-        "topic": "Memindai dataset eksternal Mendeley, cek overlap SHA-256/pHash/visual dengan BRISC2025, dan verifikasi tensor 3x224x224.",
-        "function": "Menjaga integritas evaluasi eksternal agar tidak bocor atau salah ukuran input.",
-        "output": "Folder 03_external_mendeley_audit berisi manifest, audit_summary.json, dan report_per_dataset_per_class.csv.",
-        "note": "Evaluasi strict tetap diblokir sampai T1-kontras dan patient/group metadata diverifikasi.",
-    },
 }
 
 
@@ -190,11 +183,11 @@ def load_cell_sources() -> dict[int, str]:
         match = re.search(r"# Cell (\d+) -", source)
         if match:
             number = int(match.group(1))
-            if 1 <= number <= 18:
+            if 1 <= number <= 17:
                 sources[number] = source.strip()
-    missing = sorted(set(range(1, 19)) - set(sources))
+    missing = sorted(set(range(1, 18)) - set(sources))
     if missing:
-        raise RuntimeError(f"Cell 1-18 tidak lengkap pada notebook: {missing}")
+        raise RuntimeError(f"Cell 1-17 tidak lengkap pada notebook: {missing}")
     return sources
 
 
@@ -298,7 +291,7 @@ def make_flowchart_images() -> tuple[Path, Path]:
         ("5. DataLoader", "batch deterministik untuk CPU/GPU", "#f1e2ef"),
         ("6. Training EdgeNeXt baseline", "early stopping berbasis validation macro F1", "#d9eff2"),
         ("7. Evaluasi test resmi", "accuracy, macro F1, ROC-AUC, confusion matrix", "#e4f2e9"),
-        ("8. Analisis, Grad-CAM & audit", "ringkasan, contoh prediksi, overfitting, audit Mendeley", "#f1e2ef"),
+        ("8. Analisis, Grad-CAM & audit", "ringkasan, contoh prediksi, Grad-CAM, audit overfitting", "#f1e2ef"),
     ]
     x1, x2 = 130, 1370
     y = 115
@@ -414,7 +407,7 @@ def build_pdf() -> Path:
     story.append(Paragraph("Panduan Alur Penelitian", styles["CoverTitle"]))
     story.append(Paragraph("Klasifikasi Tumor Otak BRISC2025 menggunakan EdgeNeXt", styles["CoverTitle"]))
     story.append(Spacer(1, 0.3 * cm))
-    story.append(Paragraph("Penjelasan sederhana Cell 1 sampai Cell 18 untuk dipelajari dan dipresentasikan", styles["CoverSub"]))
+    story.append(Paragraph("Penjelasan sederhana Cell 1 sampai Cell 17 untuk dipelajari dan dipresentasikan", styles["CoverSub"]))
     story.append(Spacer(1, 1.2 * cm))
     cover_table = Table([
         [Paragraph("Dataset", styles["LabelID"]), Paragraph("BRISC2025, gambar MRI T1 dalam JPG 2D", styles["BodyID"])],
@@ -440,14 +433,13 @@ def build_pdf() -> Path:
     # Overview
     story.append(Paragraph("Alur besar penelitian", styles["SectionTitle"]))
     flow_lines = [
-        "Dataset BRISC2025 JPG 2D",
+        "Dataset BRISC2025 JPG 2D (Internal)",
         "-> Pemeriksaan dan pembersihan data (anti-leakage)",
         "-> Split train, validation, dan test",
-        "-> Preprocessing dan DataLoader",
+        "-> SMOTE pada train asli, preprocessing & DataLoader",
         "-> EdgeNeXt baseline",
-        "-> Evaluasi test baseline",
+        "-> Evaluasi test internal resmi",
         "-> Ringkasan, Grad-CAM, dan audit overfitting",
-        "-> Audit dataset eksternal Mendeley",
     ]
     flow_table = Table([[Paragraph("<br/>".join(flow_lines), styles["FlowID"])]], colWidths=[16.8 * cm])
     flow_table.setStyle(TableStyle([
@@ -466,7 +458,7 @@ def build_pdf() -> Path:
 
     flow_main, flow_branch = make_flowchart_images()
     story.append(Paragraph("Flowchart detail penelitian", styles["SectionTitle"]))
-    story.append(Paragraph("Diagram ini menunjukkan urutan kerja dari data mentah sampai laporan akhir. Setiap kotak dijelaskan lebih detail pada Cell 1 sampai Cell 18.", styles["BodyID"]))
+    story.append(Paragraph("Diagram ini menunjukkan urutan kerja dari data mentah sampai laporan akhir. Setiap kotak dijelaskan lebih detail pada Cell 1 sampai Cell 17.", styles["BodyID"]))
     with Image.open(flow_main) as main_img:
         main_w, main_h = main_img.size
     main_width = 16.6 * cm
@@ -510,7 +502,7 @@ def build_pdf() -> Path:
         story.append(Paragraph("Catatan: hasil angka baru seperti accuracy, confusion matrix, dan Grad-CAM baru akan diperbarui setelah notebook dijalankan ulang. PDF ini tidak mengarang hasil training baru.", styles["BodyID"]))
         story.append(PageBreak())
 
-    for number in range(1, 19):
+    for number in range(1, 18):
         info = CELL_INFO[number]
         screenshot = make_code_screenshot(number, sources[number])
         story.append(Paragraph(f"Cell {number}: {info['title']}", styles["CellTitle"]))
@@ -550,7 +542,7 @@ def build_pdf() -> Path:
         "DATA_DIR menunjuk ke folder classification_task yang benar.",
         "GPU/CUDA sudah terdeteksi jika ingin training dengan GPU.",
         "Folder hasil_edgenext boleh kosong agar hasil tidak tertumpuk.",
-        "Cell dijalankan berurutan dari Cell 1 sampai Cell 18.",
+        "Cell dijalankan berurutan dari Cell 1 sampai Cell 17.",
         "Early stopping boleh menghentikan training sebelum epoch maksimum.",
         "Macro F1, recall, dan confusion matrix dibaca bersama accuracy.",
         "Hasil training tidak boleh langsung dianggap diagnosis medis.",

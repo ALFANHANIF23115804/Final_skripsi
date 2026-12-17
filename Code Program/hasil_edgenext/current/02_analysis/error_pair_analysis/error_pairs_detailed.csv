@@ -1,0 +1,7 @@
+true_label,predicted_label,errors,mean_confidence,min_confidence,max_confidence
+meningioma,glioma,12,0.8384799150000001,0.5275885,0.99951506
+glioma,meningioma,7,0.81512696,0.51462084,0.9999298
+meningioma,pituitary,5,0.85635899,0.5505748,0.99984086
+meningioma,no_tumor,3,0.9511172800000001,0.8851708,0.9901162
+pituitary,meningioma,3,0.9685401866666666,0.906337,0.99971426
+pituitary,glioma,1,0.9120336,0.9120336,0.9120336

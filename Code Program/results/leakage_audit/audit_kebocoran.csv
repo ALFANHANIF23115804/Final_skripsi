@@ -1,8 +1,5 @@
 pemeriksaan,nilai,status,catatan
-sumber split diaudit,rekonstruksi data_pipeline.py,info,belum ada manifest run aktif
-duplikat exact train-test dibuang,9,info,
-duplikat exact internal train dibuang,36,info,
-klaster near-duplicate train-test dibuang,977,info,
+sumber split diaudit,E:\CNN(Tumor otak)\Code Program\hasil_edgenext\current,info,membaca manifest nyata dari run aktif
 jumlah sampel aktif (train_asli / val / test),3177 / 801 / 1000,info,
 path identik train vs val,0,PASS,
 hash SHA-256 identik train vs val,0,PASS,
@@ -16,4 +13,7 @@ duplikat hash internal di dalam test resmi,5,INFO,test resmi dipertahankan utuh;
 "kebocoran visual test->train (>= 0.95, normal+hflip)",0,PASS,"max=0.9497, median=0.8748"
 "kebocoran visual test->val (>= 0.95, normal+hflip)",0,PASS,"max=0.9496, median=0.8111"
 selisih median kemiripan val->train vs test->train,0.8713 vs 0.8748 (delta=-0.0035),PASS,distribusi val setara dengan test (tidak bias optimistis)
-smote_sources.csv,tidak aktif / belum ada run SMOTE,info,
+induk SMOTE berasal dari val,0,PASS,
+induk SMOTE berasal dari test,0,PASS,
+induk SMOTE di luar train asli,0,PASS,
+current/01_baseline: salah pada test mirip (>=0.90) / tidak,8/360 vs 23/640,info,
